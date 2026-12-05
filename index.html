@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>رحلة حرف الحاء</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marhey:wght@400;600;700&family=Readex+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* الفكرة: خريطة كنز ورقية هي الصفحة الرئيسية، وكل محطة تفتح مشهداً يملأ الشاشة. عالم بصري واحد (نهاري) بلا وضع داكن. */
+:root{
+  color-scheme: light;
+  --sand:#f1dfb2;      /* ورق الخريطة */
+  --sand-deep:#e2c88c;
+  --ink:#1d3b34;       /* حبر أخضر غامق */
+  --leaf:#3f8f5a;      /* أخضر الأدغال */
+  --sun:#f4a836;       /* شمس / تمييز */
+  --flag:#d6452c;      /* علامة المحطة وحرف الحاء */
+  --paper:#fff8e6;
+  --display:"Marhey","Readex Pro","Tahoma",sans-serif;
+  --body:"Readex Pro","Tahoma","Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--sand);color:var(--ink);font-family:var(--body);overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
+.h{color:var(--flag)}
+
+/* ---------- المشاهد ---------- */
+.view{position:absolute;inset:0;display:none}
+.view.on{display:block}
+.slot-default>.bg{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+.dark-scene{background:radial-gradient(ellipse at 50% 35%,#2f7257 0%,#1d3b34 70%)}
+.corner-leaves{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+/* ---------- الشريط العلوي ---------- */
+.hud{position:absolute;inset:14px 16px auto;z-index:20;display:flex;gap:10px;align-items:center;pointer-events:none}
+.hud>*{pointer-events:auto}
+.hud .spacer{flex:1}
+.pill{border:0;border-radius:999px;background:var(--ink);color:var(--paper);padding:10px 20px;font-weight:600;font-size:clamp(14px,1.5vw,19px);box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.pill:hover{background:#27504a}
+.pill.sun{background:var(--sun);color:var(--ink)}
+.pill.sun:hover{background:#ffbd55}
+.pill.ghost{background:rgba(255,248,230,.9);color:var(--ink)}
+.pill[aria-pressed="true"]{background:var(--flag);color:#fff}
+#stage-chip{background:var(--paper);color:var(--ink);border-radius:999px;padding:8px 20px;font-family:var(--display);font-weight:600;font-size:clamp(14px,1.7vw,22px);box-shadow:0 4px 0 rgba(0,0,0,.2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+body[data-view="map"] #to-map,body[data-view="map"] #next,body[data-view="map"] #stage-chip{display:none}
+body:not(.setup) #reset{display:none}
+body:not([data-view="map"]) #welcome-btn,body:not([data-view="map"]) #start-gate{display:none}
+#start-gate{position:absolute;inset:0;z-index:15;display:grid;place-items:end center;padding-bottom:7vh;background:radial-gradient(ellipse at 50% 100%,rgba(29,59,52,.55),rgba(29,59,52,0) 60%)}
+#start-gate[hidden]{display:none}
+#start-btn{font-family:var(--display);font-weight:700;font-size:clamp(26px,4.4vw,64px);padding:.25em 1.2em;border:5px solid var(--ink);box-shadow:0 8px 0 rgba(0,0,0,.3);animation:bob 1.6s ease-in-out infinite}
+@media (max-width:640px){#stage-chip{display:none}}
+
+/* ---------- الخريطة ---------- */
+#v-map{background:#c3e28c}
+#v-map svg{position:absolute;inset:0;width:100%;height:100%}
+.station{cursor:pointer}
+.station .badge{fill:var(--flag);stroke:var(--paper);stroke-width:6;transition:fill .3s}
+.station.done .badge{fill:var(--leaf)}
+.station .icon{transition:transform .25s;transform-box:fill-box;transform-origin:50% 100%}
+.station:hover .icon,.station:focus-visible .icon{transform:scale(1.08)}
+.station:focus-visible{outline:none}
+.station:focus-visible .plate{stroke:var(--sun);stroke-width:6}
+#explorer{transition:transform 1.1s cubic-bezier(.5,0,.2,1)}
+.route{stroke-dasharray:6 26;animation:march 1.6s linear infinite}
+@keyframes march{to{stroke-dashoffset:-32}}
+
+/* ---------- خانات الوسائط (فيديو/صورة يختارها المعلّم) ---------- */
+.slot{position:relative}
+.slot.filled>.slot-default{display:none}
+.slot-media{display:none;position:absolute;inset:0}
+.slot.filled>.slot-media{display:block}
+.slot-media img,.slot-media video{width:100%;height:100%;display:block;background:#000}
+.slot-media img{object-fit:cover}
+.slot.contain .slot-media img{object-fit:contain;background:transparent}
+.slot-media video{object-fit:contain}
+.slot-tools{display:none;gap:8px;flex-wrap:wrap;justify-content:center;z-index:6}
+body.setup .slot-tools,.slot.needs:not(.filled)>.slot-tools{display:flex}
+.slot:not(.filled) .clear{display:none}
+.fill{position:absolute;inset:0}
+.fill>.slot-tools{position:absolute;inset:auto 16px 16px auto}
+.fill>.slot-default{position:absolute;inset:0}
+
+/* ---------- إطار الفيديو ---------- */
+.stagebox{position:absolute;inset:84px 24px 24px;container-type:size;display:grid;place-items:center}
+.frame{width:min(100cqw,calc(100cqh * 16 / 9));aspect-ratio:16/9;border:clamp(8px,1.2vw,16px) solid #8a5a33;border-radius:22px;background:#12261f;overflow:hidden;box-shadow:0 0 0 4px #5d3a1e,0 18px 40px rgba(0,0,0,.45)}
+.frame>.slot-default{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5cqh;text-align:center;color:var(--paper);padding:4%}
+.frame>.slot-default img{width:min(34%,320px);height:auto;border-radius:16px}
+.frame h2{font-family:var(--display);font-size:clamp(22px,3.6vw,52px);margin:0;color:var(--sun);text-wrap:balance}
+.frame p{margin:0;font-size:clamp(14px,1.8vw,26px);max-width:32em;line-height:1.7;text-wrap:balance}
+.frame small{opacity:.7;font-size:clamp(12px,1.1vw,16px)}
+.frame>.slot-tools{position:absolute;inset:auto 0 5%;}
+.frame.filled>.slot-tools{inset:12px auto auto 12px}
+
+/* ---------- مشهد الكتاب ---------- */
+.tabs{position:absolute;inset:78px 16px auto;z-index:5;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.tab{border:3px solid var(--paper);background:transparent;color:var(--paper);border-radius:14px;padding:8px 18px;font-family:var(--display);font-weight:600;font-size:clamp(14px,1.6vw,22px)}
+.tab[aria-selected="true"]{background:var(--paper);color:var(--ink)}
+#v-book .stagebox,#v-oman .stagebox{inset:148px 24px 24px}
+.panel{display:none;width:100%;height:100%;place-items:center}
+.panel.on{display:grid}
+.bookwrap{width:min(100cqw,calc(100cqh * 16 / 10));aspect-ratio:16/10;display:flex;flex-direction:column}
+.bookwrap>.slot-default{flex:1;min-height:0}
+.bookwrap>.slot-default svg{width:100%;height:100%}
+.bookwrap>.slot-tools{margin-top:8px}
+.bookwrap.filled>.slot-tools{position:absolute;inset:auto auto 8px 8px}
+.words{width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(10px,2vw,28px);align-content:center}
+@container (max-width:700px){.words{grid-template-columns:repeat(2,1fr)}}
+.card{border:0;border-radius:24px;background:var(--paper);padding:clamp(8px,1.4vw,20px);display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 8px 0 rgba(0,0,0,.28);transition:transform .2s}
+.card:hover{transform:translateY(-6px) rotate(-1.5deg)}
+.card img{width:100%;aspect-ratio:4/3;max-height:38cqh;object-fit:cover;border-radius:16px;display:block}
+.card .word{font-family:var(--display);font-weight:700;font-size:clamp(24px,4.2vw,64px);line-height:1.5}
+
+/* ---------- الحصن ---------- */
+#fort-out{transition:transform 1s cubic-bezier(.6,0,.9,.6),opacity 1s ease-in;transform-origin:50% 66%}
+#fort-out.entering{transform:scale(4.5);opacity:0}
+#fort-in{display:none;animation:arrive .7s ease-out}
+#v-fort.inside #fort-out{display:none}
+#v-fort.inside #fort-in{display:block}
+@keyframes arrive{from{opacity:0;transform:scale(1.12)}to{opacity:1;transform:none}}
+.enter-hit{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;z-index:3}
+.hint{position:absolute;inset:auto 0 7%;z-index:4;display:flex;justify-content:center;pointer-events:none}
+.hint span{background:var(--ink);color:var(--paper);font-family:var(--display);font-weight:600;font-size:clamp(18px,2.6vw,36px);padding:10px 30px;border-radius:999px;box-shadow:0 5px 0 rgba(0,0,0,.3);animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-10px)}}
+.gate-ring{animation:ring 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ring{from{transform:scale(.5);opacity:.9}to{transform:scale(1.6);opacity:0}}
+.goods{position:absolute;inset:auto 4% 5%;z-index:4;display:flex;justify-content:center;align-items:flex-end;gap:clamp(12px,4vw,70px)}
+.good{border:0;background:transparent;padding:0;width:clamp(110px,23vw,330px);display:flex;flex-direction:column;align-items:center;transition:transform .2s}
+.good:hover{transform:translateY(-10px)}
+.good img{width:100%;height:auto;max-height:36vh;object-fit:contain;display:block;filter:drop-shadow(0 12px 8px rgba(60,30,10,.4))}
+.good .name{margin-top:6px;background:#7a4a2a;color:var(--paper);border:4px solid #5d3a1e;border-radius:14px;padding:4px 18px;font-family:var(--display);font-weight:700;font-size:clamp(16px,2.6vw,38px);white-space:nowrap}
+.good .name .h{color:#ffd76a}
+#leave{position:absolute;inset:84px auto auto 16px;z-index:5}
+
+/* ---------- لعبة المصابيح ---------- */
+.lampbox{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:1.5cqh}
+.lg-progress{display:flex;gap:1.2cqw;direction:rtl;height:8cqh}
+.lg-progress img{height:100%;width:auto;filter:grayscale(1) brightness(.55);transition:filter .4s}
+.lg-progress img.on{filter:drop-shadow(0 0 10px #ffd76a)}
+.lg-progress img.now{outline:3px dashed var(--sun);outline-offset:4px;border-radius:12px}
+.lg-img{height:34cqh;aspect-ratio:4/3;object-fit:cover;border-radius:22px;border:6px solid var(--paper);box-shadow:0 10px 0 rgba(0,0,0,.3)}
+.lg-word{font-family:var(--display);font-weight:700;color:var(--paper);font-size:min(13cqh,11cqw);line-height:1.25;display:flex;align-items:center;justify-content:center;direction:rtl;min-height:16cqh}
+.lg-word .gap{display:inline-block;width:.9em;height:1em;margin:0 .06em;border:.07em dashed var(--sun);border-radius:.18em;background:rgba(244,168,54,.14)}
+.lg-word .h{color:var(--sun)}
+.lg-word.done{animation:pop .4s cubic-bezier(.3,1.5,.5,1)}
+.lg-choices{display:flex;gap:min(5cqw,60px);direction:rtl;height:23cqh}
+.bulb{position:relative;height:100%;aspect-ratio:262/360;border:0;background:transparent;padding:0;transition:transform .2s}
+.bulb img{width:100%;height:100%;display:block;filter:grayscale(1) brightness(.8);transition:filter .3s}
+.bulb:hover img{filter:grayscale(.5) brightness(.95)}
+.bulb.lit img{filter:drop-shadow(0 0 22px #ffd76a) drop-shadow(0 0 8px #fff3c4)}
+.bulb.lit{transform:scale(1.12)}
+.bulb span{position:absolute;inset:8% 0 auto;text-align:center;font-family:var(--display);font-weight:700;font-size:9.5cqh;line-height:1.5;color:var(--ink);text-shadow:0 0 .12em #fff8e6,0 0 .12em #fff8e6,0 0 .2em #fff8e6}
+.bulb.no{animation:shake .4s}
+.bulb:disabled{cursor:default}
+@keyframes shake{20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-7px)}80%{transform:translateX(7px)}}
+.lg-foot{display:flex;align-items:center;gap:16px;min-height:7cqh;color:var(--paper);font-size:clamp(15px,3cqh,26px);font-weight:500}
+
+/* ---------- صيّاد الحمام ---------- */
+.speech{position:absolute;left:5%;top:15%;width:min(50%,900px);z-index:4;background:var(--paper);border:6px solid var(--ink);border-radius:44px;padding:clamp(14px,3vh,34px) clamp(18px,3vw,44px);box-shadow:0 10px 0 rgba(0,0,0,.25);pointer-events:none}
+.speech p{margin:0;font-family:var(--display);font-weight:700;font-size:clamp(26px,5.2vw,84px);line-height:1.5;text-align:center;text-wrap:balance;color:var(--ink)}
+.speech::after{content:"";position:absolute;right:-46px;bottom:22%;border:26px solid transparent;border-left:40px solid var(--ink);border-right-width:0}
+.speech::before{content:"";position:absolute;right:-32px;bottom:calc(22% + 6px);border:20px solid transparent;border-left:32px solid var(--paper);border-right-width:0;z-index:1}
+#v-hunter.on .speech{animation:pop .5s cubic-bezier(.3,1.5,.5,1) .3s backwards}
+.panel.full{position:absolute;inset:0;width:auto;height:auto}
+.panel.full.on{display:block}
+.tabs.solid .tab{background:rgba(29,59,52,.88)}
+.tabs.solid .tab[aria-selected="true"]{background:var(--paper)}
+
+/* ---------- الختام: العمل التعاوني ---------- */
+.fin{width:100cqw;height:100cqh;display:flex;flex-direction:row;direction:rtl;gap:2cqw;align-items:stretch;justify-content:center}
+.fin-side{flex:0 0 38cqw;min-width:0;background:var(--paper);border:5px solid var(--ink);border-radius:28px;padding:2.2cqh 1.6cqw;display:flex;flex-direction:column;gap:1.6cqh;box-shadow:0 10px 0 rgba(0,0,0,.25);overflow:auto}
+.fin-side h2{margin:0;font-family:var(--display);font-weight:700;font-size:min(6cqh,3.4cqw);line-height:1.3;color:var(--ink)}
+.fin-group{align-self:flex-start;background:var(--ink);color:var(--paper);border-radius:999px;padding:.4em 1.1em;font-weight:600;font-size:min(3cqh,1.7cqw)}
+.fin-side p{margin:0;font-size:min(3cqh,1.7cqw);line-height:1.7}
+.fin-actions{display:flex;gap:10px;flex-wrap:wrap}
+@media (max-width:760px){.fin{flex-direction:column}.fin-side{flex:0 0 auto}}
+
+.picframe{position:relative;width:min(100cqw,calc(100cqh * 16 / 9));aspect-ratio:16/9;border-radius:24px;overflow:hidden;border:6px solid var(--paper);box-shadow:0 14px 30px rgba(0,0,0,.4)}
+.picframe>.slot-default{position:absolute;inset:0}
+.picframe>.slot-tools{position:absolute;inset:auto 12px 12px auto}
+.picframe .wordplate{font-size:min(10cqh,5.6cqw);border-width:5px;border-radius:22px}
+.writewrap{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;gap:1.5cqh}
+#write-svg{flex:1 1 0;min-height:0;max-width:100%;filter:drop-shadow(0 14px 12px rgba(0,0,0,.4))}
+#write-pen image{filter:drop-shadow(4px 6px 4px rgba(0,0,0,.35))}
+.wordplate{position:absolute;left:3%;bottom:4%;z-index:4;background:var(--paper);border:6px solid var(--ink);border-radius:32px;padding:.05em .8em;font-family:var(--display);font-weight:700;font-size:clamp(28px,5.2vw,84px);line-height:1.45;color:var(--ink);box-shadow:0 10px 0 rgba(0,0,0,.28);pointer-events:none;white-space:nowrap}
+
+/* ---------- صندوق المجموعات ---------- */
+.chest-stage{position:relative;width:min(100cqw,calc(100cqh * 1.5));aspect-ratio:1.5}
+.chest{position:absolute;left:27%;top:18%;width:46%;aspect-ratio:720/510}
+.chest>img{width:100%;height:100%;display:block;filter:drop-shadow(0 18px 14px rgba(0,0,0,.45))}
+.chest.won{left:26%;top:5%;aspect-ratio:720/623;width:48%;animation:pop .6s cubic-bezier(.3,1.5,.5,1)}
+.chest.won>img{filter:drop-shadow(0 0 30px #ffd76a)}.chest.won{cursor:pointer}
+.lk{position:absolute;top:44%;width:15%;transform:translateX(-50%);transition:transform .7s cubic-bezier(.5,0,.8,.4),opacity .7s}
+.lk img{width:100%;display:block;filter:drop-shadow(0 4px 4px rgba(0,0,0,.4))}
+.lk b,.ky b{position:absolute;left:50%;font-family:var(--display);font-weight:700;color:#fff;background:var(--ink);border:2px solid #fff;border-radius:50%;width:1.7em;height:1.7em;line-height:1.6;text-align:center;transform:translateX(-50%);font-size:min(3cqh,2cqw)}
+.lk b{top:-34%}
+.lk.open{transform:translateX(-50%) translateY(260%) rotate(50deg);opacity:0}
+.chest.won .lk{display:none}
+.ky{position:absolute;width:7%;border:0;background:transparent;padding:0;transform:translate(-50%,-50%);z-index:3}
+.ky img{width:100%;display:block;filter:drop-shadow(0 6px 5px rgba(0,0,0,.45))}
+.ky b{top:-16%}
+.ky.go{transition:left .7s ease-in,top .7s ease-in,opacity .3s .6s,width .7s;width:4%;opacity:0;pointer-events:none}
+.ky.gone{display:none}
+[data-k="1"] img{filter:hue-rotate(110deg) saturate(1.1) drop-shadow(0 5px 4px rgba(0,0,0,.4))}
+[data-k="2"] img{filter:hue-rotate(215deg) saturate(1.2) drop-shadow(0 5px 4px rgba(0,0,0,.4))}
+[data-k="3"] img{filter:hue-rotate(48deg) saturate(1.5) brightness(1.5) drop-shadow(0 5px 4px rgba(0,0,0,.4))}
+.chest-foot{position:absolute;inset:auto 0 0;display:flex;justify-content:center;align-items:center;gap:16px;color:var(--paper);font-family:var(--display);font-weight:600;font-size:min(3.8cqh,2.4cqw);text-align:center}
+
+/* ---------- خريطة عُمان: الولايات ---------- */
+#om-map{flex:0 1 auto;height:100cqh;max-height:100%;max-width:56cqw}
+.om-side{flex:0 0 38cqw}
+.om-word{font-family:var(--display);font-weight:700;color:var(--ink);font-size:min(9cqh,4.6cqw);line-height:1.5;text-align:center;min-height:2.2em;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;direction:rtl;background:#f1e7cf;border-radius:18px;padding:.1em .4em}
+.om-word .gap{display:inline-block;width:.9em;height:1em;margin:0 .06em;border:.07em dashed var(--flag);border-radius:.18em;background:rgba(214,69,44,.1)}
+.om-word .h{color:var(--flag)}
+.om-word small{font-family:var(--body);font-weight:600;font-size:.42em;color:var(--leaf);margin-inline-end:.5em}
+.om-choices{display:flex;gap:1.2cqw;justify-content:center;direction:rtl}
+.om-ch{flex:1 1 0;border:4px solid var(--ink);background:#fff;border-radius:18px;font-family:var(--display);font-weight:700;font-size:min(7cqh,3.6cqw);line-height:1.6;color:var(--ink);box-shadow:0 5px 0 rgba(0,0,0,.2)}
+.om-ch:hover{background:#fff3d6}
+.om-ch.ok{background:var(--leaf);color:#fff;border-color:var(--leaf)}
+.om-ch.no{animation:shake .4s}
+.om-ch:disabled{cursor:default;box-shadow:none}
+.om-side .fin-actions{align-items:center}
+#om-msg{font-family:var(--display);font-weight:600;font-size:min(3.4cqh,1.9cqw);color:var(--leaf);flex:1 1 100%}
+.pin{cursor:pointer}
+.pin .pg{transition:transform .2s;transform-box:fill-box;transform-origin:50% 100%}
+.pin image{filter:drop-shadow(0 3px 2px rgba(0,0,0,.45))}
+.pin text.n{font-family:var(--display);font-weight:700;font-size:21px;fill:#fff;text-anchor:middle;pointer-events:none}
+.pin.cur .pg{transform:scale(1.45)}
+.pin.cur image{filter:hue-rotate(42deg) saturate(1.6) brightness(1.45) drop-shadow(0 0 6px #fff)}
+.pin.cur text.n{fill:var(--ink)}
+.pin.ok image{filter:hue-rotate(110deg) saturate(1.1) drop-shadow(0 3px 2px rgba(0,0,0,.45))}
+.pin text.lb{font-family:var(--display);font-weight:700;font-size:27px;fill:#1d3b34;stroke:#fff8e6;stroke-width:7;paint-order:stroke;stroke-linejoin:round;text-anchor:middle;display:none;pointer-events:none}
+.pin.ok text.lb{display:block}
+.pin:focus-visible{outline:none}.pin:focus-visible image{filter:drop-shadow(0 0 5px #f4a836) drop-shadow(0 0 5px #f4a836)}
+@media (max-width:760px){#om-map{max-width:100%;height:auto;flex:1 1 0;min-height:0}.om-side{flex:0 0 auto}}
+
+/* ---------- سوق الحصن: ثلاثة محلات ---------- */
+.shops{inset:auto 3% 3%;gap:clamp(10px,2.4vw,44px);align-items:flex-end;direction:rtl}
+.shop{position:relative;border:0;background:transparent;padding:0;flex:1 1 0;max-width:30vw;display:flex;flex-direction:column;align-items:center;transition:transform .2s}
+.shop:hover{transform:translateY(-8px)}
+.shop .awn{width:108%;height:clamp(40px,9vh,96px);display:block;position:relative;z-index:2;filter:drop-shadow(0 8px 6px rgba(40,20,5,.4))}
+.shop .back{position:relative;width:92%;height:clamp(150px,40vh,430px);margin-top:-2vh;background:linear-gradient(#6b4423,#4a2e16);border:5px solid #3a2310;border-bottom:0;border-radius:10px 10px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;box-shadow:inset 0 0 40px rgba(0,0,0,.45)}
+.shop .row{position:absolute;inset:14% 6% auto;display:flex;justify-content:space-around;align-items:flex-end;height:26%}
+.shop .row img{height:100%;width:auto;max-width:30%;object-fit:contain;filter:drop-shadow(0 4px 3px rgba(0,0,0,.5))}
+.shop .plank{position:absolute;inset:40% 3% auto;height:2.2%;min-height:6px;background:#c79a62;border-radius:3px;box-shadow:0 4px 0 #8a5a33}
+.shop .big{height:52%;width:auto;max-width:78%;object-fit:contain;margin-bottom:-3%;position:relative;z-index:1;filter:drop-shadow(0 8px 6px rgba(0,0,0,.55))}
+.shop .counter{width:104%;height:clamp(22px,5.5vh,58px);background:linear-gradient(#d9a868,#a8743c);border:4px solid #5d3a1e;border-radius:10px;box-shadow:0 8px 0 rgba(40,20,5,.35);position:relative;z-index:1}
+.shop .name{margin-top:8px;background:#7a4a2a;color:var(--paper);border:4px solid #5d3a1e;border-radius:14px;padding:2px 16px;font-family:var(--display);font-weight:700;font-size:clamp(14px,2.2vw,34px);white-space:nowrap}
+.shop .name .h{color:#ffd76a}
+
+/* ---------- المرآة ---------- */
+#v-mirror{background:#12261f;overflow:hidden}
+.mir-stage{position:absolute;inset:0}
+.mir-fallback,#mir-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#mir-video{transform:scaleX(-1);display:none;background:#000}
+#v-mirror.cam #mir-video{display:block}
+#v-mirror.cam .mir-fallback{display:none}
+.mir-frame{position:absolute;inset:0;pointer-events:none;border:clamp(10px,1.6vw,22px) solid #c9973a;border-radius:28px;box-shadow:inset 0 0 0 5px #8a5a1e,inset 0 0 40px rgba(0,0,0,.35)}
+.mir-dim{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s;background:radial-gradient(circle at var(--x,50%) var(--y,50%),rgba(0,0,0,0) 0,rgba(0,0,0,0) var(--r,120px),rgba(10,24,20,.72) calc(var(--r,120px) + 40px))}
+.mir-dim.on{opacity:1}
+.mir-ring{position:absolute;left:0;top:0;width:calc(var(--r,120px) * 2);height:calc(var(--r,120px) * 2);border:7px solid #ffd76a;border-radius:50%;transform:translate(-50%,-50%);opacity:0;pointer-events:none;box-shadow:0 0 30px #ffd76a}
+.mir-ring.on{opacity:1;animation:ringpulse 1.2s ease-in-out infinite}
+@keyframes ringpulse{50%{box-shadow:0 0 60px #ffd76a;border-color:#fff3c4}}
+.mir-pointer{position:absolute;left:0;top:0;width:clamp(70px,9vw,140px);pointer-events:none;transform:translate(-17%,-96%);filter:drop-shadow(0 10px 8px rgba(0,0,0,.45));opacity:0;transition:opacity .3s}
+.mir-pointer.on{opacity:1}
+.mir-bar{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);z-index:5;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center}
+#mir-pick{font-family:var(--display);font-weight:700;font-size:clamp(20px,2.6vw,38px);padding:.2em 1.1em;border:4px solid var(--ink)}
+#mir-note{background:rgba(29,59,52,.85);color:var(--paper);border-radius:14px;padding:6px 14px;font-size:clamp(12px,1.2vw,17px);max-width:min(560px,80vw)}
+#mir-note:empty{display:none}
+.mir-q{position:absolute;left:50%;top:76px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:clamp(10px,1.6vw,22px);background:var(--paper);border:5px solid var(--ink);border-radius:26px;padding:8px clamp(10px,1.4vw,18px);box-shadow:0 10px 0 rgba(0,0,0,.3);animation:pop .45s cubic-bezier(.3,1.5,.5,1);max-width:94vw}
+.mir-q[hidden]{display:none}
+.mir-q.low{top:auto;bottom:92px}
+.mir-q img{height:clamp(70px,13vh,130px);aspect-ratio:4/3;object-fit:cover;border-radius:14px;border:3px solid var(--ink)}
+.mir-qt{display:flex;flex-direction:column;align-items:center}
+.mir-word{font-family:var(--display);font-weight:700;font-size:clamp(40px,6vw,92px);line-height:1.35;color:var(--ink);direction:rtl;display:flex;align-items:center}
+.mir-word .gap{display:inline-block;width:.9em;height:1em;margin:0 .06em;border:.07em dashed var(--flag);border-radius:.18em;background:rgba(214,69,44,.12)}
+.mir-word .h{color:var(--flag)}
+#mir-msg{margin:0;font-family:var(--display);font-weight:600;font-size:clamp(14px,1.5vw,22px);color:var(--leaf)}
+#mir-msg.warn{color:var(--flag)}
+.mir-opt{position:absolute;left:0;top:0;z-index:6;width:clamp(110px,12vw,180px);aspect-ratio:1;border-radius:50%;border:6px solid var(--ink);background:radial-gradient(circle at 40% 35%,#fffaf0,#f1dfb2);box-shadow:0 10px 0 rgba(0,0,0,.35),0 0 0 8px rgba(255,248,230,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;transform:translate(-50%,-50%);animation:pop .45s cubic-bezier(.3,1.5,.5,1);padding:0}
+.mir-opt[hidden]{display:none}
+.mir-opt .f{font-family:var(--display);font-weight:700;font-size:clamp(40px,5vw,78px);line-height:1.2;color:var(--ink);position:relative;z-index:1}
+.mir-opt .hand{position:absolute;bottom:-34%;white-space:nowrap;background:var(--ink);color:var(--paper);border-radius:999px;padding:4px 12px;font-family:var(--display);font-weight:700;font-size:clamp(13px,1.3vw,19px)}
+.mir-opt .hold{position:absolute;inset:-12px;border-radius:50%;background:conic-gradient(#ffd76a calc(var(--p,0) * 1%),transparent 0);-webkit-mask:radial-gradient(circle,transparent 62%,#000 63%);mask:radial-gradient(circle,transparent 62%,#000 63%);pointer-events:none}
+.mir-opt.ok{background:radial-gradient(circle at 40% 35%,#d8ffd8,#5fd36b);border-color:#1f7a32}
+.mir-opt.ok .f{color:#fff;text-shadow:0 2px 0 #1f7a32}
+.mir-opt.no{animation:shake .4s;opacity:.45}
+.mir-opt.raise{box-shadow:0 10px 0 rgba(0,0,0,.35),0 0 0 10px #ffd76a,0 0 40px #ffd76a}
+#v-mirror .hud-hide{display:none}
+
+/* ---------- مؤقت البوصلة ---------- */
+#fp-chest{position:relative;--ctw:clamp(190px,20vw,320px)}
+#fp-chest .chest-stage{width:min(calc(100cqw - 2 * var(--ctw) - 32px),calc(100cqh * 1.5))}
+.ctimer{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:4;width:var(--ctw);display:flex;flex-direction:column;align-items:center;gap:10px}
+.ctimer svg{width:100%;height:auto;display:block;filter:drop-shadow(0 12px 10px rgba(0,0,0,.45))}
+#ct-needle{transform-origin:100px 100px;transform-box:view-box}
+.ct-digits{font-family:var(--display);font-weight:700;font-size:34px;fill:#ffd76a;font-variant-numeric:tabular-nums}
+.ct-btns{display:flex;gap:8px}
+#ct-music[aria-pressed="false"]{opacity:.55;text-decoration:line-through}
+.ctimer.playing svg{animation:ctgroove .5s ease-in-out infinite alternate}
+@keyframes ctgroove{to{transform:rotate(1.5deg) scale(1.015)}}
+.ct-btns .pill{font-size:clamp(14px,1.4vw,20px);padding:8px 18px}
+.ctimer.last .ct-digits{fill:#ff9a80;animation:ctbeat 1s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ctbeat{50%{transform:scale(1.08)}}
+.ctimer.done svg{animation:shake .5s 3}
+.ctimer.done .ct-digits{fill:#ff9a80;font-size:19px}
+@media (max-width:900px){#fp-chest{--ctw:120px}#fp-chest .chest-stage{width:min(100cqw,calc(100cqh * 1.5))}.ctimer{top:auto;bottom:40px;transform:none}}
+
+/* ---------- لعبة أطفئ الحاء ---------- */
+.fire-main{width:100%;height:100%;display:flex;flex-direction:column;gap:1cqh}
+.fire-head{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--paper)}
+.fire-title{font-family:var(--display);font-weight:700;font-size:min(5.4cqh,3cqw)}
+.fire-title .h{color:#ffd76a}
+.fire-count{background:var(--paper);color:var(--ink);border-radius:999px;padding:.25em .9em;font-family:var(--display);font-weight:700;font-size:min(3.4cqh,1.9cqw)}
+.fire-arena{position:relative;flex:1 1 0;min-height:0;border-radius:26px;overflow:hidden;background:radial-gradient(ellipse at 50% 110%,#5a2a12 0%,#2a1a14 45%,#13201b 100%);border:5px solid #5d3a1e;box-shadow:inset 0 0 60px rgba(0,0,0,.6)}
+#fire-cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#fire-letters{position:absolute;inset:0;z-index:1}
+.fl{position:absolute;left:0;top:0;border:0;background:transparent;padding:0;cursor:pointer;will-change:transform;user-select:none;-webkit-user-select:none}
+.fl img{height:100%;width:auto;display:block;pointer-events:none;filter:drop-shadow(0 8px 6px rgba(0,0,0,.55));transition:filter .6s}
+.fl.out{cursor:default}
+.fl.out img{filter:grayscale(.75) brightness(1.15) sepia(.2) hue-rotate(160deg) drop-shadow(0 6px 5px rgba(0,0,0,.45))}
+.fl.out::after{content:"✓";position:absolute;top:-6%;right:-8%;font-family:var(--display);font-weight:700;font-size:min(7cqh,4cqw);color:#3fb36a;-webkit-text-stroke:3px #fff;paint-order:stroke fill}
+.fl.no{animation:shake .4s}
+.fire-kid{position:absolute;left:0;top:0;z-index:3;width:auto;pointer-events:none;filter:drop-shadow(0 12px 8px rgba(0,0,0,.5));will-change:transform}
+.fire-foot{display:flex;align-items:center;justify-content:center;gap:14px;min-height:6cqh;color:var(--paper);font-family:var(--display);font-weight:600;font-size:min(4cqh,2.2cqw)}
+#fire-msg.warn{color:#ffb199}
+/* ---------- التكبير ---------- */
+#spot{position:absolute;inset:0;z-index:40;display:none;place-items:center;background:rgba(18,38,31,.86);border:0;width:100%;padding:24px}
+#spot.on{display:grid}
+#spot .box{display:flex;flex-direction:column;align-items:center;gap:10px;animation:pop .35s cubic-bezier(.3,1.5,.5,1)}
+#spot img{max-width:min(78vw,100vh);max-height:60vh;width:auto;height:auto;border-radius:28px;display:block}
+#spot img.obj{background:var(--paper);padding:3vh}
+#spot .word{font-family:var(--display);font-weight:700;color:var(--paper);font-size:clamp(48px,11vw,150px);line-height:1.4}
+#spot .word .h{color:var(--sun)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body data-view="map">
+
+<!-- رموز مشتركة -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="leaves" viewBox="0 0 400 400">
+      <ellipse cx="90" cy="60" rx="150" ry="42" fill="#2f7a4a" transform="rotate(28 90 60)"/>
+      <ellipse cx="40" cy="130" rx="150" ry="40" fill="#3f8f5a" transform="rotate(58 40 130)"/>
+      <ellipse cx="150" cy="20" rx="130" ry="34" fill="#4fa368" transform="rotate(8 150 20)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- الشريط العلوي -->
+<div class="hud">
+  <button class="pill" id="to-map" type="button">الخريطة</button>
+  <div id="stage-chip"></div>
+  <span class="spacer"></span>
+  <button class="pill sun" id="next" type="button">المحطة التالية</button>
+  <button class="pill ghost" id="welcome-btn" type="button">الترحيب</button>
+  <button class="pill ghost" id="reset" type="button">بدء الرحلة من جديد</button>
+  <button class="pill ghost" id="setup" type="button" aria-pressed="false" title="إظهار أزرار تبديل الخلفيات والفيديوهات">إعداد</button>
+  <button class="pill ghost" id="full" type="button">ملء الشاشة</button>
+</div>
+<input type="file" id="file-picker" hidden>
+<div id="start-gate" hidden><button type="button" class="pill sun" id="start-btn">ابدأ الرحلة</button></div>
+
+<!-- ============ الخريطة ============ -->
+<section class="view on" id="v-map" aria-label="خريطة المراحل">
+<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" role="group" aria-label="خريطة المستكشف الصغير">
+  <image href="img/map-bg.jpg" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice"/>
+  <rect x="490" y="26" width="620" height="170" rx="30" fill="#fff8e6" stroke="#1d3b34" stroke-width="6"/>
+  <text x="800" y="78" text-anchor="middle" font-family="Readex Pro, Tahoma, sans-serif" font-weight="600" font-size="28" fill="#3f8f5a">خريطة المستكشف الصغير</text>
+  <text x="800" y="158" text-anchor="middle" font-family="Marhey, Tahoma, sans-serif" font-weight="700" font-size="72" fill="#1d3b34">رحلة حرف <tspan fill="#d6452c">الحاء</tspan></text>
+  <path d="M1575 835 C1550 800 1500 760 1452 700 C1407 540 1366 420 1311 400 S1224 740 1169 700 S1083 420 1028 400 S941 740 886 700 S800 420 745 400 S658 740 603 700 S517 420 462 400 S375 740 320 700" fill="none" stroke="#1d3b34" stroke-opacity=".28" stroke-width="22" stroke-linecap="round"/>
+  <path class="route" d="M1575 835 C1550 800 1500 760 1452 700 C1407 540 1366 420 1311 400 S1224 740 1169 700 S1083 420 1028 400 S941 740 886 700 S800 420 745 400 S658 740 603 700 S517 420 462 400 S375 740 320 700" fill="none" stroke="#fff8e6" stroke-width="10" stroke-linecap="round"/>
+  <g transform="translate(1572 836)"><path d="M-16 -16 L16 16 M16 -16 L-16 16" stroke="#fff8e6" stroke-width="17" stroke-linecap="round"/><path d="M-16 -16 L16 16 M16 -16 L-16 16" stroke="#d6452c" stroke-width="9" stroke-linecap="round"/></g>
+  <text x="1548" y="884" text-anchor="middle" font-family="Readex Pro, Tahoma, sans-serif" font-weight="600" font-size="26" fill="#1d3b34" stroke="#fff8e6" stroke-width="6" paint-order="stroke">البداية</text>
+  <g class="station" data-go="explore" tabindex="0" role="button" aria-label="المحطة الأولى: التعلّم القبلي، المعلّم الصغير" transform="translate(1452 700)">
+    <g class="icon"><image href="img/i-tent.png" x="-70" y="-160" width="140" height="136" preserveAspectRatio="xMidYMax meet"/></g>
+    <circle class="badge" r="26"/><text y="11" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="700" font-size="32" fill="#fff8e6">١</text>
+    <rect class="plate" x="-96" y="40" width="192" height="76" rx="14" fill="#1d3b34"/>
+    <text y="70" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="600" font-size="21" fill="#f4a836">التعلّم القبلي</text>
+    <text y="101" text-anchor="middle" font-family="Readex Pro, Tahoma" font-weight="500" font-size="18.5" fill="#fff8e6">المعلّم الصغير</text>
+  </g>
+  <g class="station" data-go="video" tabindex="0" role="button" aria-label="المحطة الثانية: التمهيد، فيديو الاستكشاف" transform="translate(1311 400)">
+    <g class="icon"><image href="img/i-snail.png" x="-70" y="-160" width="140" height="136" preserveAspectRatio="xMidYMax meet"/></g>
+    <circle class="badge" r="26"/><text y="11" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="700" font-size="32" fill="#fff8e6">٢</text>
+    <rect class="plate" x="-96" y="40" width="192" height="76" rx="14" fill="#1d3b34"/>
+    <text y="70" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="600" font-size="21" fill="#f4a836">التمهيد</text>
+    <text y="101" text-anchor="middle" font-family="Readex Pro, Tahoma" font-weight="500" font-size="18.5" fill="#fff8e6">فيديو الاستكشاف</text>
+  </g>
+  <g class="station" data-go="book" tabindex="0" role="button" aria-label="المحطة الثالثة: العرض، كتابي وحرف الحاء" transform="translate(1169 700)">
+    <g class="icon"><image href="img/i-book.png" x="-70" y="-160" width="140" height="136" preserveAspectRatio="xMidYMax meet"/><text x="24" y="-74" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="700" font-size="48" fill="#d6452c" stroke="#fff8e6" stroke-width="6" paint-order="stroke">ح</text></g>
+    <circle class="badge" r="26"/><text y="11" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="700" font-size="32" fill="#fff8e6">٣</text>
+    <rect class="plate" x="-96" y="40" width="192" height="76" rx="14" fill="#1d3b34"/>
+    <text y="70" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="600" font-size="21" fill="#f4a836">العرض</text>
+    <text y="101" text-anchor="middle" font-family="Readex Pro, Tahoma" font-weight="500" font-size="18.5" fill="#fff8e6">كتابي وحرف الحاء</text>
+  </g>
+  <g class="station" data-go="fort" tabindex="0" role="button" aria-label="المحطة الرابعة: المسرحية، جولة داخل الحصن" transform="translate(1028 400)">
+    <g class="icon"><image href="img/i-fort.png" x="-70" y="-160" width="140" height="136" preserveAspectRatio="xMidYMax meet"/></g>
+    <circle class="badge" r="26"/><text y="11" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="700" font-size="32" fill="#fff8e6">٤</text>
+    <rect class="plate" x="-96" y="40" width="192" height="76" rx="14" fill="#1d3b34"/>
+    <text y="70" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="600" font-size="21" fill="#f4a836">المسرحية</text>
+    <text y="101" text-anchor="middle" font-family="Readex Pro, Tahoma" font-weight="500" font-size="18.5" fill="#fff8e6">جولة داخل الحصن</text>
+  </g>
+  <g class="station" data-go="lamps" tabindex="0" role="button" aria-label="المحطة الخامسة: التطبيق، لعبة المصابيح" transform="translate(886 700)">
+    <g class="icon"><image href="img/i-bulb.png" x="-70" y="-160" width="140" height="136" preserveAspectRatio="xMidYMax meet"/></g>
+    <circle class="badge" r="26"/><text y="11" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="700" font-size="32" fill="#fff8e6">٥</text>
+    <rect class="plate" x="-96" y="40" width="192" height="76" rx="14" fill="#1d3b34"/>
+    <text y="70" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="600" font-size="21" fill="#f4a836">التطبيق</text>
+    <text y="101" text-anchor="middle" font-family="Readex Pro, Tahoma" font-weight="500" font-size="18.5" fill="#fff8e6">لعبة المصابيح</text>
+  </g>
+  <g class="station" data-go="hunter" tabindex="0" role="button" aria-label="المحطة السادسة: النشاط، صيّاد الحمام" transform="translate(745 400)">
+    <g class="icon"><image href="img/i-hunter.png" x="-70" y="-160" width="140" height="136" preserveAspectRatio="xMidYMax meet"/></g>
+    <circle class="badge" r="26"/><text y="11" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="700" font-size="32" fill="#fff8e6">٦</text>
+    <rect class="plate" x="-96" y="40" width="192" height="76" rx="14" fill="#1d3b34"/>
+    <text y="70" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="600" font-size="21" fill="#f4a836">النشاط</text>
+    <text y="101" text-anchor="middle" font-family="Readex Pro, Tahoma" font-weight="500" font-size="18.5" fill="#fff8e6">صيّاد الحمام</text>
+  </g>
+  <g class="station" data-go="oman" tabindex="0" role="button" aria-label="المحطة السابعة: خريطة عُمان، ولايات فيها الحاء" transform="translate(603 700)">
+    <g class="icon"><image href="img/i-oman.png" x="-70" y="-160" width="140" height="136" preserveAspectRatio="xMidYMax meet"/></g>
+    <circle class="badge" r="26"/><text y="11" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="700" font-size="32" fill="#fff8e6">٧</text>
+    <rect class="plate" x="-96" y="40" width="192" height="76" rx="14" fill="#1d3b34"/>
+    <text y="70" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="600" font-size="21" fill="#f4a836">خريطة عُمان</text>
+    <text y="101" text-anchor="middle" font-family="Readex Pro, Tahoma" font-weight="500" font-size="18.5" fill="#fff8e6">ولايات فيها الحاء</text>
+  </g>
+  <g class="station" data-go="mirror" tabindex="0" role="button" aria-label="المحطة الثامنة: المرآة، من يُجيب؟" transform="translate(462 400)">
+    <g class="icon"><image href="img/i-mirror.png" x="-70" y="-160" width="140" height="136" preserveAspectRatio="xMidYMax meet"/></g>
+    <circle class="badge" r="26"/><text y="11" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="700" font-size="32" fill="#fff8e6">٨</text>
+    <rect class="plate" x="-96" y="40" width="192" height="76" rx="14" fill="#1d3b34"/>
+    <text y="70" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="600" font-size="21" fill="#f4a836">المرآة</text>
+    <text y="101" text-anchor="middle" font-family="Readex Pro, Tahoma" font-weight="500" font-size="18.5" fill="#fff8e6">من يُجيب؟</text>
+  </g>
+  <g class="station" data-go="finale" tabindex="0" role="button" aria-label="المحطة التاسعة: الختام، العمل التعاوني" transform="translate(320 700)">
+    <g class="icon"><image href="img/chest-closed.png" x="-70" y="-160" width="140" height="136" preserveAspectRatio="xMidYMax meet"/></g>
+    <circle class="badge" r="26"/><text y="11" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="700" font-size="32" fill="#fff8e6">٩</text>
+    <rect class="plate" x="-96" y="40" width="192" height="76" rx="14" fill="#1d3b34"/>
+    <text y="70" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="600" font-size="21" fill="#f4a836">الختام</text>
+    <text y="101" text-anchor="middle" font-family="Readex Pro, Tahoma" font-weight="500" font-size="18.5" fill="#fff8e6">العمل التعاوني</text>
+  </g>
+  <g id="explorer" style="transform:translate(1560px,720px)" aria-hidden="true"><image href="img/i-kid.png" x="-42" y="-134" width="84" height="134" preserveAspectRatio="xMidYMax meet"/></g>
+</svg>
+</section>
+
+<!-- ============ ١ خلفية الاستكشاف ============ -->
+<section class="view" id="v-explore" aria-label="المعلّم الصغير">
+  <div class="fill slot" data-slot="bg-explore" data-kind="image">
+    <div class="slot-default">
+    <img class="bg" src="img/bg-explore.jpg" alt="خلفية استكشاف: غابة ونهر وخيمة المستكشف">
+    </div>
+    <div class="slot-media"></div>
+    <div class="slot-tools"><button class="pill sun pick" type="button">تبديل الخلفية بصورتك</button><button class="pill ghost clear" type="button">استعادة الخلفية الأصلية</button></div>
+  </div>
+</section>
+
+<!-- ============ ٢ فيديو الاستكشاف ============ -->
+<section class="view dark-scene" id="v-video" aria-label="فيديو الاستكشاف">
+  <svg class="corner-leaves" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <use href="#leaves" x="-60" y="-40" width="380" height="380"/><use href="#leaves" x="-60" y="-40" width="380" height="380" transform="translate(1600 0) scale(-1 1)"/>
+    <use href="#leaves" x="-60" y="-40" width="380" height="380" transform="translate(0 900) scale(1 -1)"/><use href="#leaves" x="-60" y="-40" width="380" height="380" transform="translate(1600 900) scale(-1 -1)"/>
+  </svg>
+  <div class="stagebox">
+    <div class="frame slot needs" data-slot="vid-explore" data-kind="video">
+      <div class="slot-default">
+        <img src="img/a-snail.jpg" alt="">
+        <h2>فيديو الاستكشاف</h2>
+        <p>المستكشف الصغير يبحث عن حيوان ضائع… ويعثر على حلزون.</p>
+        <small>الفيديو يُحفظ في هذا المتصفح على هذا الجهاز فقط</small>
+      </div>
+      <div class="slot-media"></div>
+      <div class="slot-tools"><button class="pill sun pick" type="button">أضف الفيديو من جهازك</button><button class="pill ghost clear" type="button">حذف الفيديو</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ٣ الكتاب ============ -->
+<section class="view dark-scene" id="v-book" aria-label="كتابي وحرف الحاء">
+  <svg class="corner-leaves" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <use href="#leaves" x="-60" y="-40" width="340" height="340" transform="translate(0 900) scale(1 -1)"/><use href="#leaves" x="-60" y="-40" width="340" height="340" transform="translate(1600 900) scale(-1 -1)"/>
+  </svg>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" type="button" id="tab-page" data-panel="p-page" aria-selected="true">١ · صفحة الكتاب</button>
+    <button class="tab" role="tab" type="button" id="tab-ar" data-panel="p-ar" aria-selected="false">٢ · الواقع المعزّز</button>
+    <button class="tab" role="tab" type="button" id="tab-words" data-panel="p-words" aria-selected="false">٣ · كلمات تبدأ بالحاء</button>
+    <button class="tab" role="tab" type="button" id="tab-barber" data-panel="p-barber" aria-selected="false">٤ · الحلّاق</button>
+    <button class="tab" role="tab" type="button" id="tab-write" data-panel="p-write" aria-selected="false">٥ · نكتب الحاء</button>
+    <button class="tab" role="tab" type="button" id="tab-fire" data-panel="p-fire" aria-selected="false">٦ · أطفئ الحاء</button>
+  </div>
+  <div class="stagebox">
+    <div class="panel on" id="p-page" role="tabpanel" aria-labelledby="tab-page">
+      <div class="bookwrap slot needs contain" data-slot="book-page" data-kind="image">
+        <div class="slot-default">
+          <svg viewBox="0 0 1600 960" role="img" aria-label="كتاب مفتوح على صفحة حرف الحاء">
+            <path d="M40 120 Q420 60 800 130 Q1180 60 1560 120 V900 Q1180 840 800 910 Q420 840 40 900z" fill="#7a4a2a"/>
+            <path d="M70 110 Q430 50 800 120 V880 Q430 810 70 870z" fill="#fff8e6"/>
+            <path d="M1530 110 Q1170 50 800 120 V880 Q1170 810 1530 870z" fill="#fffdf4"/>
+            <path d="M800 120 V880" stroke="#d8c27c" stroke-width="6"/>
+            <!-- الصفحة اليمنى -->
+            <text x="1170" y="520" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="700" font-size="420" fill="#d6452c">ح</text>
+            <text x="1170" y="740" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="600" font-size="96" fill="#1d3b34" letter-spacing="30">حـ  ـحـ  ـح</text>
+            <!-- الصفحة اليسرى -->
+            <image href="img/a-dove.jpg" x="210" y="210" width="440" height="330" preserveAspectRatio="xMidYMid slice"/>
+            <rect x="210" y="210" width="440" height="330" fill="none" stroke="#1d3b34" stroke-width="6" rx="10"/>
+            <text x="430" y="700" text-anchor="middle" font-family="Marhey, Tahoma" font-weight="700" font-size="130" fill="#1d3b34"><tspan fill="#d6452c">حـ</tspan>ـمامة</text>
+          </svg>
+        </div>
+        <div class="slot-media"></div>
+        <div class="slot-tools"><button class="pill sun pick" type="button">أضف صورة صفحة الكتاب الحقيقية</button><button class="pill ghost clear" type="button">حذف الصورة</button></div>
+      </div>
+    </div>
+    <div class="panel" id="p-ar" role="tabpanel" aria-labelledby="tab-ar">
+      <div class="frame slot needs" data-slot="vid-ar" data-kind="video">
+        <div class="slot-default">
+          <img src="img/a-dove.jpg" alt="">
+          <h2>فيديو الواقع المعزّز</h2>
+          <p>حرف الحاء والحمامة يخرجان من صفحة الكتاب ويتحدثان عن حرف الحاء.</p>
+          <small>الفيديو يُحفظ في هذا المتصفح على هذا الجهاز فقط</small>
+        </div>
+        <div class="slot-media"></div>
+        <div class="slot-tools"><button class="pill sun pick" type="button">أضف الفيديو من جهازك</button><button class="pill ghost clear" type="button">حذف الفيديو</button></div>
+      </div>
+    </div>
+    <div class="panel" id="p-words" role="tabpanel" aria-labelledby="tab-words">
+      <div class="words">
+        <button class="card" type="button" data-img="img/a-whale.jpg" data-word="<span class='h'>حـ</span>ـوت"><img src="img/a-whale.jpg" alt=""><span class="word"><span class="h">حـ</span>ـوت</span></button>
+        <button class="card" type="button" data-img="img/a-horse.jpg" data-word="<span class='h'>حـ</span>ـصان"><img src="img/a-horse.jpg" alt=""><span class="word"><span class="h">حـ</span>ـصان</span></button>
+        <button class="card" type="button" data-img="img/a-snail.jpg" data-word="<span class='h'>حـ</span>ـلزون"><img src="img/a-snail.jpg" alt=""><span class="word"><span class="h">حـ</span>ـلزون</span></button>
+        <button class="card" type="button" data-img="img/a-dove.jpg" data-word="<span class='h'>حـ</span>ـمامة"><img src="img/a-dove.jpg" alt=""><span class="word"><span class="h">حـ</span>ـمامة</span></button>
+      </div>
+    </div>
+    <div class="panel" id="p-barber" role="tabpanel" aria-labelledby="tab-barber">
+      <div class="picframe slot" data-slot="bg-barber" data-kind="image">
+        <div class="slot-default"><img class="bg" src="img/bg-barber.jpg" alt="ولد صغير يلعب دور الحلّاق ويحمل مشطاً ومقصاً في صالون الحلاقة"></div>
+        <div class="slot-media"></div>
+        <div class="wordplate"><span class="h">حـ</span>ـلّاق</div>
+        <div class="slot-tools"><button class="pill sun pick" type="button">تبديل الصورة بصورتك</button><button class="pill ghost clear" type="button">استعادة الصورة الأصلية</button></div>
+      </div>
+    </div>
+    <div class="panel" id="p-write" role="tabpanel" aria-labelledby="tab-write">
+      <div class="writewrap">
+        <svg id="write-svg" viewBox="0 0 901 729" role="img" aria-label="حلزون داخل قوقعته حرف الحاء مفرّغاً وقلم يكتب الحرف">
+          <circle cx="533" cy="319" r="252" fill="#fff8e6"/>
+          <g transform="translate(270 35) scale(1.25)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M105 125 C140 95 175 100 205 118 S270 135 305 112 C215 150 110 205 110 275 C110 350 215 385 315 345" stroke="#1d3b34" stroke-width="54"/>
+            <path d="M105 125 C140 95 175 100 205 118 S270 135 305 112 C215 150 110 205 110 275 C110 350 215 385 315 345" stroke="#fff8e6" stroke-width="42"/>
+            <path d="M105 125 C140 95 175 100 205 118 S270 135 305 112 C215 150 110 205 110 275 C110 350 215 385 315 345" stroke="#1d3b34" stroke-width="2.5" stroke-dasharray="3 12" opacity=".45"/>
+            <path id="write-ink" d="M105 125 C140 95 175 100 205 118 S270 135 305 112 C215 150 110 205 110 275 C110 350 215 385 315 345" stroke="#d6452c" stroke-width="42"/>
+            <circle id="write-start" cx="105" cy="125" r="9" fill="#3f8f5a" stroke="none"/>
+          </g>
+          <image href="img/snail-big.png" x="0" y="0" width="901" height="729"/>
+          <g id="write-pen"><image href="img/pencil.png" x="-36" y="-330" width="72" height="330" transform="rotate(24)"/></g>
+        </svg>
+        <button type="button" class="pill sun" id="write-again">اكتب الحرف من جديد</button>
+      </div>
+    </div>
+    <div class="panel" id="p-fire" role="tabpanel" aria-labelledby="tab-fire">
+      <div class="fire-main">
+        <div class="fire-head"><span class="fire-title">أطفئ حرف <span class="h">الحاء</span> فقط!</span><span class="fire-count" id="fire-count"></span></div>
+        <div class="fire-arena" id="fire-arena">
+          <canvas id="fire-cv"></canvas>
+          <div id="fire-letters"></div>
+          <img class="fire-kid" id="fire-kid" src="img/firekid.png" alt="إطفائي صغير يحمل خرطوم ماء">
+        </div>
+        <div class="fire-foot"><span id="fire-msg" aria-live="polite"></span><button type="button" class="pill sun" id="fire-again" hidden>العب من جديد</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ٤ الحصن ============ -->
+<section class="view" id="v-fort" aria-label="جولة داخل الحصن" style="background:#12261f">
+  <!-- خارج الحصن -->
+  <div class="fill slot" id="fort-out" data-slot="bg-fort-out" data-kind="image">
+    <div class="slot-default">
+    <img class="bg" src="img/fort-out.jpg" alt="حصن عُماني بين الجبال والنخيل">
+    <svg class="bg" viewBox="0 0 1376 768" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle class="gate-ring" cx="688" cy="505" r="70" fill="none" stroke="#fff8e6" stroke-width="7"/></svg>
+    </div>
+    <div class="slot-media"></div>
+    <button class="enter-hit" id="enter" type="button" aria-label="ادخل الحصن"></button>
+    <div class="hint"><span>اضغط على الحصن لندخل</span></div>
+    <div class="slot-tools"><button class="pill sun pick" type="button">تبديل خلفية الحصن بصورتك</button><button class="pill ghost clear" type="button">استعادة الخلفية الأصلية</button></div>
+  </div>
+
+  <!-- داخل الحصن -->
+  <div class="fill slot" id="fort-in" data-slot="bg-fort-in" data-kind="image">
+    <div class="slot-default">
+    <img class="bg" src="img/souq.jpg" alt="سوق تقليدي داخل الحصن: محل للحلي الفضية ومحل للحلوى العمانية ومحل للفخار">
+    </div>
+    <div class="slot-media"></div>
+    <button class="pill" id="leave" type="button">الخروج من الحصن</button>
+        <div class="slot-tools" style="inset:auto 16px 16px auto"><button class="pill sun pick" type="button">تبديل صورة السوق بصورتك</button><button class="pill ghost clear" type="button">استعادة الخلفية الأصلية</button></div>
+  </div>
+</section>
+
+<!-- ============ ٥ لعبة المصابيح ============ -->
+<section class="view dark-scene" id="v-lamps" aria-label="لعبة المصابيح">
+  <svg class="corner-leaves" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <use href="#leaves" x="-60" y="-40" width="340" height="340" transform="translate(0 900) scale(1 -1)"/><use href="#leaves" x="-60" y="-40" width="340" height="340" transform="translate(1600 900) scale(-1 -1)"/>
+  </svg>
+  <div class="stagebox lampbox">
+    <div class="lg-progress" id="lg-progress" aria-label="المصابيح المضاءة"></div>
+    <img class="lg-img" id="lg-img" src="img/w-bag.jpg" alt="">
+    <div class="lg-word" id="lg-word" aria-live="polite"></div>
+    <div class="lg-choices" id="lg-choices"></div>
+    <div class="lg-foot"><span id="lg-msg">أيّ مصباح يحمل شكل الحاء الصحيح؟</span><button class="pill sun" id="lg-next" type="button" hidden>الكلمة التالية</button></div>
+  </div>
+</section>
+
+<!-- ============ صيّاد الحمام ============ -->
+<section class="view" id="v-hunter" aria-label="صيّاد الحمام">
+  <div class="fill slot" data-slot="bg-hunter" data-kind="image">
+    <div class="slot-default"><img class="bg" src="img/bg-hunter.jpg" alt="طفل صيّاد حمام يحمل شبكة وحوله حمام أبيض"></div>
+    <div class="slot-media"></div>
+    <div class="slot-tools"><button class="pill sun pick" type="button">تبديل الصورة بصورتك</button><button class="pill ghost clear" type="button">استعادة الصورة الأصلية</button></div>
+  </div>
+  <div class="speech" id="speech"><p>هيّا ساعدوني في صيد <span class="h">الحـ</span>ـمام!</p></div>
+</section>
+
+
+<!-- ============ خريطة سلطنة عُمان: ولايات فيها الحاء ============ -->
+<section class="view dark-scene" id="v-oman" aria-label="خريطة سلطنة عُمان">
+  <svg class="corner-leaves" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <use href="#leaves" x="-60" y="-40" width="340" height="340" transform="translate(0 900) scale(1 -1)"/><use href="#leaves" x="-60" y="-40" width="340" height="340" transform="translate(1600 900) scale(-1 -1)"/>
+  </svg>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" type="button" id="otab-vid" data-panel="op-vid" aria-selected="true">١ · الفيديو</button>
+    <button class="tab" role="tab" type="button" id="otab-map" data-panel="op-map" aria-selected="false">٢ · ولايات فيها حرف الحاء</button>
+  </div>
+  <div class="stagebox">
+    <div class="panel on" id="op-vid" role="tabpanel" aria-labelledby="otab-vid">
+      <div class="frame slot needs" data-slot="vid-oman" data-kind="video">
+        <div class="slot-default">
+          <img src="img/i-oman.png" alt="" style="width:min(22%,220px);border-radius:0">
+          <h2>فيديو خريطة سلطنة عُمان</h2>
+          <p>أدرج هنا فيديو بداية المحطة، ثم انتقل إلى تبويب الولايات.</p>
+          <small>الفيديو يُحفظ في هذا المتصفح على هذا الجهاز فقط</small>
+        </div>
+        <div class="slot-media"></div>
+        <div class="slot-tools"><button class="pill sun pick" type="button">أضف الفيديو من جهازك</button><button class="pill ghost clear" type="button">حذف الفيديو</button></div>
+      </div>
+    </div>
+    <div class="panel" id="op-map" role="tabpanel" aria-labelledby="otab-map">
+      <div class="fin">
+        <aside class="fin-side om-side">
+          <h2>ولايات فيها حرف <span class="h">الحاء</span></h2>
+          <div class="fin-group" id="om-count"></div>
+          <p>اضغطوا رقم الولاية على الخريطة، ثم اختاروا شكل الحاء الصحيح:</p>
+          <div class="om-word" id="om-word" aria-live="polite"></div>
+          <div class="om-choices" id="om-choices"></div>
+          <div class="fin-actions"><span id="om-msg"></span><button type="button" class="pill sun" id="om-next" hidden>الولاية التالية</button><button type="button" class="pill ghost" id="om-reset">من جديد</button></div>
+        </aside>
+        <svg id="om-map" viewBox="-50 -22 714 845" role="group" aria-label="خريطة سلطنة عُمان وعليها الولايات التي فيها حرف الحاء">
+          <defs><path id="om-shape" d="M328.9 97.5 L331.1 97.8 L332.5 99.9 L335.4 100.5 L335.1 102.7 L333.0 103.7 L331.3 104.3 L330.4 105.0 L328.2 106.6 L327.0 107.1 L325.8 106.8 L324.9 106.3 L324.8 105.6 L325.0 103.6 L327.0 102.6 L327.7 101.8 L327.2 101.1 L327.0 100.3 L326.8 99.0 L328.9 97.5Z M315.2 39.1 L315.2 39.1 L315.6 38.3 L316.3 35.5 L321.2 27.9 L323.0 24.3 L323.7 23.6 L325.0 23.0 L325.0 23.4 L325.0 24.5 L325.8 25.8 L325.6 26.2 L325.3 27.4 L325.8 27.4 L326.5 26.7 L328.5 26.6 L328.9 26.0 L329.3 25.8 L330.3 26.2 L331.2 27.1 L331.4 28.5 L331.9 27.6 L332.4 27.6 L333.1 27.9 L334.0 27.9 L336.0 26.5 L336.8 26.3 L339.0 26.9 L339.5 26.8 L339.7 26.1 L339.4 25.4 L338.8 24.9 L338.3 24.6 L336.8 24.5 L335.9 24.5 L335.3 24.9 L334.8 25.4 L334.1 26.1 L333.2 26.6 L332.4 26.3 L332.4 25.4 L333.0 22.0 L333.0 20.8 L335.2 22.5 L336.1 22.8 L336.5 21.6 L336.2 21.0 L335.3 20.2 L334.3 19.5 L333.4 19.2 L333.8 18.5 L334.2 18.3 L334.6 18.3 L335.1 18.1 L336.0 17.0 L336.4 16.0 L336.3 14.3 L336.5 13.1 L337.0 13.1 L338.0 15.3 L339.2 14.6 L339.5 14.2 L340.1 14.8 L339.7 15.4 L339.7 15.6 L339.9 15.8 L340.1 16.4 L340.8 15.8 L341.2 16.0 L341.6 16.6 L342.1 17.0 L343.9 17.5 L344.8 17.5 L345.7 17.5 L345.6 17.1 L345.3 16.2 L345.2 15.9 L346.7 15.3 L347.5 17.3 L347.3 18.1 L346.3 18.2 L344.4 18.1 L343.2 18.5 L340.9 20.4 L339.7 21.2 L339.8 21.2 L339.8 21.7 L339.1 22.5 L340.8 24.2 L341.6 24.8 L342.6 25.2 L343.3 24.9 L344.1 24.2 L344.9 24.1 L345.7 25.2 L344.3 27.6 L343.7 27.8 L343.2 26.3 L342.4 26.4 L341.6 26.3 L341.9 27.1 L342.0 27.6 L341.9 28.0 L341.6 28.5 L342.5 29.4 L343.7 30.1 L344.7 30.9 L345.2 32.3 L344.3 32.3 L343.5 32.1 L342.8 31.7 L342.1 31.2 L341.1 31.7 L340.2 31.3 L339.6 30.4 L339.5 29.1 L339.1 29.3 L338.0 29.8 L337.6 30.1 L337.5 29.2 L337.7 28.6 L338.0 28.2 L338.6 27.9 L336.9 27.6 L335.0 28.7 L333.9 30.2 L334.5 31.2 L334.1 32.1 L334.0 33.0 L334.1 34.1 L334.5 35.1 L335.1 33.5 L335.7 32.6 L336.5 32.3 L337.0 32.8 L337.1 33.8 L336.9 34.8 L336.5 35.6 L338.0 36.2 L344.7 36.1 L344.0 37.2 L342.9 38.1 L340.6 39.4 L338.4 40.2 L337.8 40.9 L338.0 42.2 L339.9 41.3 L340.9 42.1 L341.0 43.6 L339.3 44.8 L339.6 45.6 L340.6 46.9 L340.9 47.5 L341.5 47.8 L343.2 48.2 L342.6 48.6 L342.4 48.9 L342.1 49.9 L341.0 49.3 L339.8 49.0 L338.7 49.1 L338.0 49.9 L339.2 51.8 L338.7 53.6 L337.5 55.3 L336.5 57.0 L336.4 57.5 L336.5 59.5 L335.1 60.8 L333.8 63.0 L333.0 64.0 L331.9 64.7 L331.9 63.0 L330.9 64.7 L329.8 67.3 L329.3 70.2 L329.8 72.9 L330.2 73.8 L327.1 74.7 L325.9 74.9 L324.8 74.6 L324.3 74.0 L323.5 72.4 L322.8 71.8 L321.1 71.5 L320.8 71.4 L320.7 71.3 L320.3 70.3 L319.9 66.8 L320.0 65.4 L320.8 64.5 L321.7 63.8 L322.3 62.8 L321.9 61.8 L320.2 59.5 L319.9 58.2 L320.2 57.0 L321.7 55.0 L322.2 53.9 L322.5 46.7 L323.0 44.3 L323.1 42.8 L322.7 41.2 L321.6 38.1 L320.7 38.0 L316.9 39.0 L315.2 39.1Z M338.0 125.7 L339.6 132.2 L344.4 142.0 L345.2 142.8 L345.7 144.7 L346.2 148.0 L354.9 164.3 L356.8 166.3 L361.0 170.0 L369.1 179.8 L370.7 182.3 L371.4 183.8 L372.1 186.1 L379.4 194.7 L388.2 202.2 L395.2 207.7 L397.6 209.3 L408.2 213.3 L421.8 216.9 L427.5 219.4 L431.9 220.8 L435.0 221.3 L436.7 221.4 L441.7 221.1 L443.1 221.4 L445.3 224.2 L446.0 224.8 L447.8 225.3 L450.0 226.3 L451.8 226.6 L461.5 226.0 L464.8 226.2 L468.1 226.9 L472.7 228.9 L474.0 229.1 L475.2 229.7 L478.0 232.4 L479.3 233.5 L481.9 234.3 L485.4 234.8 L489.0 234.7 L492.0 234.1 L493.7 233.5 L494.3 232.9 L494.9 231.5 L495.5 231.4 L496.9 231.8 L500.1 231.9 L501.8 232.2 L503.3 233.0 L504.0 234.0 L505.5 237.2 L506.1 237.9 L506.5 238.0 L506.8 238.4 L507.1 238.7 L507.4 239.0 L507.5 238.9 L508.0 238.9 L508.5 238.9 L509.0 239.0 L510.0 239.9 L510.6 240.6 L510.9 241.2 L511.5 241.2 L512.0 240.1 L512.1 240.5 L512.3 240.8 L512.4 241.1 L512.5 241.7 L513.0 241.7 L513.1 241.4 L513.5 240.6 L513.9 241.0 L514.1 241.1 L515.0 240.6 L516.8 243.0 L517.3 244.3 L517.1 245.6 L517.7 246.7 L518.4 250.3 L519.4 251.9 L523.8 255.9 L526.4 257.1 L527.5 258.6 L528.8 262.0 L529.5 263.2 L531.8 265.4 L532.9 267.0 L533.5 271.7 L538.2 276.5 L538.6 277.2 L539.0 279.6 L539.3 280.1 L539.6 280.5 L541.7 282.2 L545.7 284.5 L548.2 286.4 L550.0 288.6 L551.4 291.0 L554.1 297.9 L554.3 299.0 L554.9 300.6 L556.3 301.6 L558.9 303.1 L561.9 307.8 L562.3 309.1 L563.3 310.3 L566.4 313.3 L568.8 314.5 L570.5 316.0 L572.2 317.0 L572.6 317.4 L572.7 318.2 L572.2 318.4 L571.6 318.2 L571.1 318.0 L571.1 319.1 L571.7 319.6 L572.6 319.7 L573.7 319.6 L579.4 317.6 L581.4 318.4 L584.4 320.7 L584.9 320.7 L586.0 320.6 L586.4 320.7 L586.6 321.1 L586.8 321.9 L587.0 322.3 L587.0 322.5 L586.9 322.9 L586.9 323.4 L587.4 324.0 L587.8 324.2 L588.3 324.4 L588.8 324.5 L589.2 324.5 L589.5 324.1 L589.0 323.2 L588.0 322.0 L588.3 320.9 L589.1 320.9 L590.5 320.7 L592.5 321.2 L594.2 323.3 L595.2 326.0 L595.6 328.4 L594.2 341.5 L593.2 345.0 L591.7 348.2 L587.4 354.2 L585.2 356.0 L584.0 357.4 L583.4 358.8 L583.2 360.6 L581.9 364.5 L581.5 368.3 L580.8 369.9 L577.8 371.2 L576.9 372.6 L575.7 375.5 L569.8 383.5 L567.6 390.7 L566.1 394.0 L559.2 405.1 L558.6 407.7 L558.4 408.4 L557.8 409.0 L547.3 413.7 L545.1 415.0 L536.8 421.8 L526.7 432.5 L523.7 437.3 L522.9 438.0 L521.9 438.8 L520.7 440.4 L518.5 444.7 L518.2 445.5 L518.0 448.3 L517.8 449.1 L517.3 449.8 L513.0 453.4 L513.3 455.0 L512.1 456.2 L509.0 457.7 L509.0 457.9 L508.5 459.3 L508.4 459.4 L507.9 459.9 L507.5 460.3 L507.4 460.7 L507.6 461.5 L508.0 462.2 L508.7 462.8 L509.4 463.2 L510.5 462.7 L511.8 461.5 L512.6 461.1 L512.5 462.6 L511.8 463.7 L510.4 464.7 L509.1 465.1 L508.4 464.3 L507.9 464.3 L507.5 465.4 L507.0 467.6 L506.4 468.7 L505.8 469.2 L504.1 470.2 L503.3 470.9 L502.4 472.5 L501.6 474.5 L501.0 476.7 L500.8 478.9 L498.9 482.7 L497.9 485.5 L498.0 486.8 L497.5 487.4 L497.1 490.0 L496.9 490.7 L496.3 490.8 L495.3 491.1 L494.3 491.7 L493.6 492.3 L493.1 494.4 L491.5 495.3 L489.4 495.2 L487.5 494.5 L486.1 493.8 L485.1 493.5 L482.6 493.4 L481.7 493.5 L479.9 494.3 L478.8 494.5 L479.1 493.8 L479.5 493.4 L479.1 493.2 L476.5 492.5 L475.0 492.3 L473.4 491.6 L473.2 490.0 L474.2 486.8 L474.2 487.8 L474.5 488.7 L475.1 489.5 L475.8 490.1 L476.1 488.5 L475.3 484.9 L476.0 483.3 L477.0 481.7 L477.8 479.4 L478.0 477.0 L477.3 475.3 L475.8 474.7 L473.6 474.9 L471.4 475.6 L469.1 477.2 L466.0 478.0 L465.1 478.7 L464.6 479.4 L463.3 483.1 L463.3 484.0 L463.8 484.9 L464.0 485.6 L463.4 486.2 L462.4 486.6 L460.6 487.0 L459.2 487.7 L457.9 488.6 L456.1 490.3 L455.5 491.1 L455.0 492.0 L454.9 493.1 L455.1 493.8 L456.1 495.0 L456.4 495.8 L455.8 497.6 L454.5 498.6 L451.3 499.9 L450.0 500.7 L448.7 501.8 L447.6 503.1 L447.2 504.6 L446.8 505.5 L445.9 506.5 L445.2 507.9 L445.1 509.9 L446.6 513.1 L447.0 515.1 L445.8 518.0 L444.6 522.3 L444.6 523.5 L444.5 525.8 L442.7 530.1 L441.5 534.6 L440.6 536.6 L435.9 543.6 L435.2 545.7 L435.5 548.2 L436.0 549.1 L436.7 549.9 L437.2 550.7 L437.5 551.8 L437.5 554.2 L437.4 555.4 L437.0 556.4 L436.5 558.5 L436.3 560.1 L436.9 561.6 L440.5 567.7 L441.0 569.0 L441.5 571.2 L441.5 573.4 L441.1 575.4 L439.9 579.1 L439.6 580.7 L439.8 582.6 L441.3 586.6 L442.0 587.9 L443.9 590.2 L444.3 591.4 L443.7 594.8 L443.6 596.4 L446.4 601.6 L446.4 602.8 L444.6 604.7 L443.5 605.5 L443.2 605.7 L439.9 606.2 L439.5 606.6 L439.2 607.1 L438.4 607.7 L437.4 608.2 L436.7 608.5 L421.2 607.7 L417.0 608.4 L399.3 611.2 L390.1 613.9 L377.6 619.2 L372.7 622.7 L369.6 624.4 L367.9 625.7 L367.1 627.4 L366.5 628.3 L358.6 636.4 L357.2 639.3 L356.9 643.0 L357.3 645.7 L357.4 646.6 L357.2 647.6 L356.1 649.1 L355.7 650.4 L355.0 652.0 L354.8 652.9 L354.8 656.2 L354.2 659.6 L350.3 668.8 L351.4 670.4 L351.2 672.1 L350.2 673.6 L348.7 674.8 L345.5 676.3 L343.9 677.2 L341.6 681.4 L341.1 681.8 L340.1 682.1 L339.5 682.5 L336.1 686.4 L335.9 687.0 L336.0 688.8 L335.1 689.0 L323.5 687.4 L322.0 687.7 L319.8 688.8 L318.1 689.1 L311.8 688.5 L310.3 688.8 L305.4 690.8 L302.7 691.5 L283.7 692.4 L276.2 694.4 L274.5 694.5 L273.9 694.7 L273.5 695.0 L273.2 695.4 L272.7 695.7 L271.4 695.7 L271.3 695.7 L268.8 696.4 L268.2 696.7 L267.2 698.0 L266.1 701.2 L265.4 702.5 L264.3 703.8 L264.0 704.5 L262.8 707.7 L262.5 708.3 L261.5 709.5 L254.6 715.4 L252.5 719.3 L252.0 720.9 L251.8 722.8 L252.1 724.9 L252.9 726.0 L255.4 727.4 L256.8 729.0 L257.4 730.7 L257.4 734.3 L256.9 735.8 L253.9 740.1 L253.7 740.8 L253.6 741.9 L253.7 742.9 L254.1 743.3 L254.7 743.6 L254.8 744.2 L254.4 745.3 L254.0 745.7 L252.0 746.7 L251.3 747.2 L250.9 747.8 L250.6 748.5 L250.3 749.9 L249.6 751.1 L249.8 751.5 L249.1 752.4 L246.8 753.1 L245.7 753.8 L245.3 754.5 L244.9 755.6 L244.3 756.6 L243.4 757.1 L240.4 760.6 L237.0 763.1 L236.6 763.1 L235.8 761.9 L235.0 762.4 L234.1 763.6 L233.2 764.2 L232.0 764.4 L230.9 764.8 L229.9 765.0 L228.8 764.7 L227.7 766.0 L226.3 766.5 L223.2 766.9 L220.8 767.9 L219.5 767.9 L218.7 766.9 L217.8 767.4 L216.5 767.2 L215.6 767.5 L213.1 765.8 L212.5 766.4 L211.9 764.9 L211.6 763.4 L210.8 762.4 L207.7 761.8 L205.6 761.1 L204.7 760.9 L203.8 761.0 L202.3 761.4 L201.4 761.5 L198.7 760.9 L197.8 760.9 L197.0 761.2 L195.4 761.9 L195.0 762.0 L191.4 761.0 L189.6 760.8 L188.1 762.0 L187.4 761.6 L186.7 761.5 L172.8 763.1 L166.9 763.1 L165.6 763.5 L162.3 765.2 L161.5 765.8 L161.3 766.5 L161.3 767.1 L161.4 767.7 L161.5 768.3 L161.3 769.0 L160.2 770.0 L160.0 770.5 L159.2 771.3 L157.3 771.7 L153.9 771.9 L149.4 772.9 L148.0 773.0 L146.6 773.5 L145.1 774.4 L143.6 775.0 L142.2 774.6 L140.8 775.5 L139.0 777.1 L137.3 778.9 L136.6 780.4 L136.0 781.3 L134.6 782.1 L132.0 783.4 L129.5 784.0 L117.6 784.3 L111.4 785.2 L99.2 789.2 L92.9 792.6 L88.2 781.8 L83.6 771.0 L78.9 760.1 L74.3 749.3 L71.4 742.6 L70.6 741.5 L69.3 741.0 L66.5 740.9 L65.4 740.1 L65.5 740.1 L65.9 740.1 L66.1 740.0 L63.7 734.3 L60.5 726.6 L57.3 718.8 L54.2 711.1 L51.0 703.4 L47.8 695.7 L44.6 687.9 L41.4 680.2 L38.2 672.5 L35.0 664.8 L31.9 657.1 L28.7 649.3 L25.5 641.6 L22.3 633.9 L19.1 626.2 L15.9 618.4 L12.8 610.7 L10.7 605.6 L10.1 604.3 L18.4 601.4 L31.2 596.8 L43.9 592.3 L56.6 587.7 L69.4 583.1 L82.1 578.6 L94.8 574.0 L107.6 569.4 L120.3 564.9 L133.1 560.3 L145.8 555.8 L158.5 551.2 L171.3 546.6 L184.0 542.1 L196.7 537.5 L209.5 532.9 L222.2 528.4 L233.4 524.4 L235.8 516.6 L236.3 515.1 L237.7 510.6 L239.8 503.7 L242.6 494.7 L245.9 484.0 L249.6 472.1 L253.5 459.4 L257.6 446.3 L260.7 436.2 L261.6 433.2 L265.6 420.4 L269.2 408.6 L272.5 397.9 L275.3 388.9 L277.5 382.0 L278.8 377.5 L279.3 375.9 L279.7 374.7 L282.5 365.7 L282.4 363.8 L281.7 362.1 L277.7 355.5 L271.7 345.5 L265.7 335.5 L259.7 325.6 L253.7 315.6 L248.9 307.7 L249.7 296.0 L249.3 284.4 L249.3 284.4 L249.5 282.0 L251.8 274.3 L258.9 262.0 L260.6 257.1 L262.1 249.1 L263.0 246.5 L264.3 244.4 L264.4 244.4 L267.1 241.4 L268.2 239.8 L270.6 229.9 L271.3 228.5 L274.8 223.5 L275.1 222.4 L274.9 216.3 L274.5 214.0 L273.3 212.3 L270.6 210.7 L269.4 209.6 L268.7 208.1 L269.0 206.9 L272.2 206.4 L275.4 205.2 L276.8 204.4 L279.0 203.2 L281.0 202.4 L283.2 202.0 L285.6 202.1 L288.1 202.5 L289.2 202.4 L290.4 202.0 L291.8 201.7 L293.7 203.2 L295.1 203.4 L303.8 199.9 L308.5 198.8 L309.3 197.5 L306.5 192.6 L305.7 189.2 L304.5 186.3 L302.2 185.4 L298.1 187.1 L296.8 187.0 L292.2 186.0 L291.3 185.6 L291.2 184.4 L291.7 183.0 L294.6 177.9 L295.1 176.7 L295.4 172.9 L295.2 172.2 L294.6 171.5 L293.2 170.5 L292.7 169.9 L292.4 168.7 L292.6 164.4 L291.7 161.0 L291.6 159.3 L292.3 158.2 L293.4 157.1 L293.8 154.4 L295.9 152.5 L295.7 151.0 L294.6 148.5 L294.2 147.7 L294.0 146.2 L294.3 143.2 L294.3 141.7 L293.7 135.6 L294.5 133.1 L296.8 130.3 L298.9 128.4 L299.2 128.1 L301.8 126.5 L304.6 125.8 L307.7 126.2 L307.8 126.3 L309.9 127.5 L310.7 129.9 L311.3 133.4 L311.6 135.1 L309.8 133.8 L308.9 133.4 L307.8 133.1 L306.5 133.5 L306.3 134.5 L306.8 135.7 L309.6 138.2 L311.8 143.7 L314.1 145.5 L315.1 145.6 L315.3 145.6 L316.8 145.6 L318.3 145.2 L318.9 144.3 L319.4 143.0 L321.0 141.1 L322.2 138.1 L322.2 138.1 L323.3 137.6 L326.1 137.2 L327.4 136.6 L329.9 134.2 L330.3 133.8 L332.4 132.4 L332.8 131.6 L332.8 131.0 L333.0 129.6 L333.2 127.0 L333.6 126.6 L333.9 126.2 L338.0 125.7Z M297.3 724.7 L297.0 724.0 L296.9 723.8 L296.9 723.8 L297.3 723.2 L298.2 722.8 L299.3 722.5 L300.8 723.4 L301.3 723.6 L301.3 723.6 L300.2 724.3 L298.0 724.3 L297.3 724.7 L297.3 724.7Z M313.6 719.2 L313.6 719.2 L313.8 720.3 L313.8 720.5 L314.5 721.4 L315.5 722.1 L316.6 722.5 L314.2 724.0 L312.9 724.5 L311.8 724.7 L308.5 724.6 L307.4 724.1 L306.8 722.4 L308.8 721.2 L311.6 720.2 L313.6 719.2Z M525.8 473.9 L525.9 475.6 L526.4 477.0 L528.7 481.2 L529.3 482.4 L529.0 483.3 L528.4 483.9 L525.5 486.1 L522.5 487.8 L521.2 489.0 L519.4 491.8 L518.5 493.6 L517.6 497.5 L516.9 498.8 L516.9 498.8 L516.9 499.7 L517.0 499.8 L517.1 500.5 L517.1 501.1 L516.8 501.6 L514.3 504.2 L512.9 506.0 L512.2 506.8 L511.6 507.0 L510.6 507.2 L509.8 507.4 L509.4 507.9 L509.2 508.7 L508.5 509.6 L507.7 510.3 L506.9 510.4 L506.9 510.4 L506.5 509.6 L506.2 509.0 L505.8 506.5 L505.7 504.0 L505.9 502.7 L505.8 502.6 L505.7 501.8 L506.2 495.5 L506.6 494.5 L507.4 493.4 L507.8 493.0 L509.1 492.0 L509.7 491.7 L509.8 491.6 L510.0 491.4 L510.3 489.9 L510.5 489.5 L511.7 489.0 L513.0 489.0 L514.2 488.8 L515.6 487.9 L516.2 487.0 L516.4 486.6 L516.7 485.6 L516.8 485.5 L517.1 482.4 L517.5 480.9 L518.2 479.7 L521.8 474.9 L523.2 472.0 L524.0 469.4 L524.7 468.5 L525.8 468.2 L526.7 469.5 L526.7 469.5 L526.6 470.9 L526.1 472.3 L525.8 473.9Z "/><clipPath id="om-clip"><use href="#om-shape"/></clipPath><clipPath id="om-frame"><rect x="-50" y="-22" width="714" height="845" rx="34"/></clipPath><filter id="om-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+          <image href="img/sea.jpg" x="-50" y="-22" width="714" height="845" preserveAspectRatio="xMidYMid slice" clip-path="url(#om-frame)"/>
+          <rect x="-47" y="-19" width="708" height="839" rx="32" fill="none" stroke="#fff8e6" stroke-width="6"/>
+          <use href="#om-shape" fill="#0b4a5a" opacity=".5" transform="translate(10 30)" filter="url(#om-blur)"/>
+          <use href="#om-shape" fill="#a9682f" stroke="#a9682f" stroke-width="7" stroke-linejoin="round" transform="translate(0 14)"/><use href="#om-shape" fill="#a9682f" stroke="#a9682f" stroke-width="7" stroke-linejoin="round" transform="translate(0 12)"/><use href="#om-shape" fill="#a9682f" stroke="#a9682f" stroke-width="7" stroke-linejoin="round" transform="translate(0 10)"/><use href="#om-shape" fill="#a9682f" stroke="#a9682f" stroke-width="7" stroke-linejoin="round" transform="translate(0 8)"/><use href="#om-shape" fill="#a9682f" stroke="#a9682f" stroke-width="7" stroke-linejoin="round" transform="translate(0 6)"/><use href="#om-shape" fill="#a9682f" stroke="#a9682f" stroke-width="7" stroke-linejoin="round" transform="translate(0 4)"/><use href="#om-shape" fill="#a9682f" stroke="#a9682f" stroke-width="7" stroke-linejoin="round" transform="translate(0 2)"/>
+          <use href="#om-shape" fill="none" stroke="#fff8e6" stroke-width="9" stroke-linejoin="round"/>
+          <image href="img/land.jpg" x="0" y="0" width="604" height="801" preserveAspectRatio="xMidYMid slice" clip-path="url(#om-clip)"/>
+          <use href="#om-shape" fill="#fff8e6" opacity=".18"/>
+          <g id="om-pins"></g>
+        </svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ المرآة: من يُجيب؟ ============ -->
+<section class="view" id="v-mirror" aria-label="المرآة: من يُجيب؟">
+  <div class="mir-stage" id="mir-stage">
+    <img class="mir-fallback" id="mir-fallback" src="img/classroom.jpg" alt="صف من طلاب الصف الأول">
+    <video id="mir-video" autoplay playsinline muted></video>
+    <div class="mir-dim" id="mir-dim"></div>
+    <div class="mir-ring" id="mir-ring"></div>
+    <img class="mir-pointer" id="mir-pointer" src="img/pointer.png" alt="">
+  </div>
+  <div class="mir-frame" aria-hidden="true"></div>
+  <div class="mir-bar">
+    <button class="pill sun" id="mir-pick" type="button">من يُجيب؟</button>
+    <button class="pill ghost" id="mir-cam" type="button">تشغيل الكاميرا</button>
+    <span id="mir-note"></span>
+  </div>
+  <aside class="mir-q" id="mir-q" hidden>
+    <img id="mir-img" src="img/a-horse.jpg" alt="">
+    <div class="mir-qt">
+      <div class="mir-word" id="mir-word" aria-live="polite"></div>
+      <p id="mir-msg">ارفع يدك نحو شكل الحاء الصحيح</p>
+    </div>
+    <button class="pill sun" id="mir-again" type="button">طالب آخر</button>
+  </aside>
+  <button class="mir-opt" id="mir-optL" type="button" data-side="L" hidden><i class="hold"></i><span class="f"></span><span class="hand">✋ اليد اليسرى</span></button>
+  <button class="mir-opt" id="mir-optR" type="button" data-side="R" hidden><i class="hold"></i><span class="f"></span><span class="hand">اليد اليمنى ✋</span></button>
+</section>
+
+<!-- ============ الختام: العمل التعاوني ============ -->
+<section class="view dark-scene" id="v-finale" aria-label="الختام: العمل التعاوني">
+  <svg class="corner-leaves" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <use href="#leaves" x="-60" y="-40" width="340" height="340" transform="translate(0 900) scale(1 -1)"/><use href="#leaves" x="-60" y="-40" width="340" height="340" transform="translate(1600 900) scale(-1 -1)"/>
+  </svg>
+  <div class="stagebox">
+    <div class="panel on" id="fp-chest">
+    <div class="ctimer" id="ctimer" role="timer" aria-label="مؤقت تنازلي دقيقتان">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <radialGradient id="ct-brass" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#ffe7a3"/><stop offset=".55" stop-color="#d9a441"/><stop offset="1" stop-color="#8a5a1e"/></radialGradient>
+          <radialGradient id="ct-face" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#ead7aa"/></radialGradient>
+        </defs>
+        <circle cx="100" cy="100" r="98" fill="url(#ct-brass)"/>
+        <circle cx="100" cy="100" r="86" fill="#5d3a1e"/>
+        <circle cx="100" cy="100" r="82" fill="url(#ct-face)"/>
+        <g transform="rotate(-90 100 100)"><circle cx="100" cy="100" r="74" fill="none" stroke="#e2c88c" stroke-width="10"/><circle id="ct-arc" cx="100" cy="100" r="74" fill="none" stroke="#3f8f5a" stroke-width="10" stroke-linecap="round" pathLength="1000" stroke-dasharray="1000 1000" stroke-dashoffset="0"/></g>
+        <g><line x1="100" y1="14" x2="100" y2="26" transform="rotate(0 100 100)" stroke="#5d3a1e" stroke-width="3" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(6 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(12 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(18 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(24 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="14" x2="100" y2="26" transform="rotate(30 100 100)" stroke="#5d3a1e" stroke-width="3" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(36 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(42 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(48 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(54 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="14" x2="100" y2="26" transform="rotate(60 100 100)" stroke="#5d3a1e" stroke-width="3" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(66 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(72 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(78 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(84 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="14" x2="100" y2="26" transform="rotate(90 100 100)" stroke="#5d3a1e" stroke-width="3" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(96 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(102 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(108 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(114 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="14" x2="100" y2="26" transform="rotate(120 100 100)" stroke="#5d3a1e" stroke-width="3" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(126 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(132 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(138 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(144 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="14" x2="100" y2="26" transform="rotate(150 100 100)" stroke="#5d3a1e" stroke-width="3" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(156 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(162 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(168 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(174 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="14" x2="100" y2="26" transform="rotate(180 100 100)" stroke="#5d3a1e" stroke-width="3" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(186 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(192 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(198 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(204 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="14" x2="100" y2="26" transform="rotate(210 100 100)" stroke="#5d3a1e" stroke-width="3" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(216 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(222 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(228 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(234 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="14" x2="100" y2="26" transform="rotate(240 100 100)" stroke="#5d3a1e" stroke-width="3" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(246 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(252 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(258 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(264 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="14" x2="100" y2="26" transform="rotate(270 100 100)" stroke="#5d3a1e" stroke-width="3" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(276 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(282 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(288 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(294 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="14" x2="100" y2="26" transform="rotate(300 100 100)" stroke="#5d3a1e" stroke-width="3" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(306 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(312 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(318 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(324 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="14" x2="100" y2="26" transform="rotate(330 100 100)" stroke="#5d3a1e" stroke-width="3" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(336 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(342 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(348 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/><line x1="100" y1="18" x2="100" y2="26" transform="rotate(354 100 100)" stroke="#5d3a1e" stroke-width="1.6" stroke-linecap="round"/></g>
+        
+        <g transform="translate(0 -22)"><g id="ct-needle"><path d="M100 64 L106 100 L100 105 L94 100Z" fill="#d6452c"/><path d="M100 128 L106 100 L100 95 L94 100Z" fill="#1d3b34" opacity=".3"/><circle cx="100" cy="100" r="6" fill="url(#ct-brass)" stroke="#5d3a1e" stroke-width="2"/></g></g>
+        <rect x="46" y="110" width="108" height="50" rx="14" fill="#1d3b34" stroke="#c9973a" stroke-width="3"/>
+        <text id="ct-digits" class="ct-digits" x="100" y="146" text-anchor="middle">٢:٠٠</text>
+      </svg>
+            <div class="ct-btns">
+        <button type="button" class="pill sun" id="ct-go">ابدأ</button>
+        <button type="button" class="pill ghost" id="ct-reset" aria-label="إعادة المؤقت">↺</button>
+        <button type="button" class="pill ghost" id="ct-music" aria-pressed="true" aria-label="نشيد حرف الحاء">♫</button>
+      </div>
+    </div>
+      <div class="chest-stage" id="chest-stage">
+        <div class="chest" id="chest"><img id="chest-img" src="img/chest-closed.png" alt="صندوق كنز مقفول بأربعة أقفال"><div class="lk" data-k="0" style="left:22%"><img src="img/lock.png" alt=""><b>١</b></div><div class="lk" data-k="1" style="left:40.7%"><img src="img/lock.png" alt=""><b>٢</b></div><div class="lk" data-k="2" style="left:59.3%"><img src="img/lock.png" alt=""><b>٣</b></div><div class="lk" data-k="3" style="left:78%"><img src="img/lock.png" alt=""><b>٤</b></div></div>
+        <button type="button" class="ky" data-k="0" aria-label="مفتاح المجموعة ١"><img src="img/key.png" alt=""><b>١</b></button><button type="button" class="ky" data-k="1" aria-label="مفتاح المجموعة ٢"><img src="img/key.png" alt=""><b>٢</b></button><button type="button" class="ky" data-k="2" aria-label="مفتاح المجموعة ٣"><img src="img/key.png" alt=""><b>٣</b></button><button type="button" class="ky" data-k="3" aria-label="مفتاح المجموعة ٤"><img src="img/key.png" alt=""><b>٤</b></button>
+        <div class="chest-foot"><span id="chest-msg">كل مجموعة تنهي عملها تضغط مفتاحها ليفتح قفلها</span><button type="button" class="pill ghost" id="chest-reset" hidden>قفل الصندوق من جديد</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- تكبير -->
+<button id="spot" type="button" aria-label="إغلاق التكبير"><span class="box"><img id="spot-img" src="img/a-dove.jpg" alt=""><span class="word" id="spot-word"></span></span></button>
+
+<script>
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+  var ORDER=['explore','video','book','fort','lamps','hunter','oman','mirror','finale'];
+  var META={
+    explore:{title:'المحطة ١ · التعلّم القبلي: المعلّم الصغير',pos:[1452,700],kid:[-150,142]},
+    video:{title:'المحطة ٢ · التمهيد: فيديو الاستكشاف',pos:[1311,400],kid:[0,256]},
+    book:{title:'المحطة ٣ · العرض: كتابي وحرف الحاء',pos:[1169,700],kid:[-150,142]},
+    fort:{title:'المحطة ٤ · المسرحية: جولة داخل الحصن',pos:[1028,400],kid:[0,256]},
+    lamps:{title:'المحطة ٥ · التطبيق: لعبة المصابيح',pos:[886,700],kid:[-150,142]},
+    hunter:{title:'المحطة ٦ · النشاط: صيّاد الحمام',pos:[745,400],kid:[0,256]},
+    oman:{title:'المحطة ٧ · خريطة عُمان: ولايات فيها الحاء',pos:[603,700],kid:[-150,142]},
+    mirror:{title:'المحطة ٨ · المرآة: لوّن حرف الحاء',pos:[462,400],kid:[0,256]},
+    finale:{title:'المحطة ٩ · الختام: العمل التعاوني',pos:[320,700],kid:[-150,142]}
+  };
+  var store={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+  var done=(store.get('haa-done')||'').split(',').filter(Boolean);
+  var last=store.get('haa-last')||'';
+
+  /* ---------- التنقل ---------- */
+  function paintMap(){
+    $$('.station').forEach(function(s){s.classList.toggle('done',done.indexOf(s.dataset.go)>-1)});
+    var p=META[last]?META[last].pos:null;
+    var o=(META[last]&&META[last].kid)||[-178,134];
+    $('#explorer').style.transform=p?'translate('+(p[0]+o[0])+'px,'+(p[1]+o[1])+'px)':'translate(1560px,720px)';
+  }
+  var welAud=null;try{welAud=new Audio('audio/welcome.mp3');welAud.preload='auto'}catch(e){}
+  function welSay(){if(!welAud)return;try{welAud.currentTime=0;var p=welAud.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}
+  function stopVideos(){$$('video').forEach(function(v){try{v.pause()}catch(e){}});if(welAud){try{welAud.pause()}catch(e){}}if(typeof PR!=='undefined')PR.forEach(function(a){try{a.pause()}catch(e){}})}
+  function show(name){
+    if(name!=='map'&&!META[name])name='map';
+    stopVideos();closeSpot();
+    $$('.view').forEach(function(v){v.classList.toggle('on',v.id==='v-'+name)});
+    if(name!=='mirror'&&typeof camStop==='function')camStop();
+    if(name!=='finale'&&window.ctMusicStop)window.ctMusicStop();
+    document.body.dataset.view=name;
+    if(name==='mirror')setTimeout(mirEnter,0);
+    if(name==='map'){setTimeout(paintMap,60)}
+    else{
+      $('#stage-chip').textContent=META[name].title;
+      $('#next').textContent=ORDER.indexOf(name)===ORDER.length-1?'العودة إلى الخريطة':'المحطة التالية';
+      if(done.indexOf(name)<0){done.push(name);store.set('haa-done',done.join(','))}
+      last=name;store.set('haa-last',name);
+      if(name==='fort'){$('#v-fort').classList.remove('inside');$('#fort-out').classList.remove('entering')}
+    }
+  }
+  function go(name){if(location.hash.slice(1)===name)show(name);else location.hash=name}
+  window.addEventListener('hashchange',function(){show(location.hash.slice(1)||'map')});
+  $$('.station').forEach(function(s){
+    s.addEventListener('click',function(){go(s.dataset.go)});
+    s.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();go(s.dataset.go)}});
+  });
+  $('#to-map').addEventListener('click',function(){go('map')});
+  $('#welcome-btn').addEventListener('click',welSay);
+  $('#start-btn').addEventListener('click',function(){$('#start-gate').hidden=true;try{sessionStorage.setItem('haa-started','1')}catch(e){}welSay()});
+  (function(){var st=null;try{st=sessionStorage.getItem('haa-started')}catch(e){}if(!st&&!(location.hash.slice(1)&&META[location.hash.slice(1)]))$('#start-gate').hidden=false})();
+  $('#next').addEventListener('click',function(){var i=ORDER.indexOf(document.body.dataset.view);go(i>-1&&i<ORDER.length-1?ORDER[i+1]:'map')});
+  $('#reset').addEventListener('click',function(){done=[];last='';store.set('haa-done','');store.set('haa-last','');go('map');paintMap()});
+  $('#setup').addEventListener('click',function(){var on=document.body.classList.toggle('setup');this.setAttribute('aria-pressed',on)});
+  $('#full').addEventListener('click',function(){
+    try{if(document.fullscreenElement)document.exitFullscreen();else{var p=document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(function(){})}}catch(e){}
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){if($('#spot').classList.contains('on'))closeSpot();else if(document.body.dataset.view!=='map'&&!document.fullscreenElement)go('map')}});
+
+  /* ---------- تبويبات الكتاب ---------- */
+  $$('.tab').forEach(function(t){t.addEventListener('click',function(){
+    stopVideos();var v=t.closest('.view');
+    $$('.tab',v).forEach(function(x){x.setAttribute('aria-selected',x===t)});
+    $$('.panel',v).forEach(function(p){p.classList.toggle('on',p.id===t.dataset.panel)});
+  })});
+
+  /* ---------- الحصن ---------- */
+  $('#enter').addEventListener('click',function(){
+    var out=$('#fort-out');out.classList.add('entering');
+    var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+    setTimeout(function(){$('#v-fort').classList.add('inside');out.classList.remove('entering')},reduce?0:950);
+  });
+  $('#leave').addEventListener('click',function(){$('#v-fort').classList.remove('inside')});
+
+  /* ---------- عبارات التشجيع ---------- */
+  var PR=[],prLast=-1;[1,2,3,4].forEach(function(n){try{var a=new Audio('audio/praise'+n+'.mp3');a.preload='auto';PR.push(a)}catch(e){}});
+  function praise(){if(!PR.length)return;var i;do{i=Math.floor(Math.random()*PR.length)}while(PR.length>1&&i===prLast);prLast=i;
+    PR.forEach(function(a){try{a.pause()}catch(e){}});try{PR[i].currentTime=0;var p=PR[i].play();if(p&&p.catch)p.catch(function(){})}catch(e){}}
+
+  /* ---------- لعبة المصابيح ---------- */
+  var J='\u200d';
+  var WORDS=[
+    {img:'w-bag',b:'',a:'قيبة',f:'حـ',alt:'حقيبة'},
+    {img:'w-bee',b:'ن',a:'لة',f:'ـحـ',alt:'نحلة'},
+    {img:'w-dates',b:'بل',a:'',f:'ـح',alt:'بلح'},
+    {img:'w-croc',b:'تمسا',a:'',f:'ح',alt:'تمساح'},
+    {img:'w-cloud',b:'س',a:'ابة',f:'ـحـ',alt:'سحابة'},
+    {img:'w-key',b:'مفتا',a:'',f:'ح',alt:'مفتاح'}
+  ];
+  var FORMS=['حـ','ـحـ','ـح','ح'],lg={i:0,solved:[]};
+  function lgWord(w,filled){
+    var L=w.f.charAt(0)==='ـ',R=w.f.charAt(w.f.length-1)==='ـ';
+    if(filled)return w.b+(L?J:'')+'<span class="h">'+(L?J:'')+'ح'+(R?J:'')+'</span>'+(R?J:'')+w.a;
+    return '<span>'+w.b+(L?'ـ':'')+'</span><span class="gap"></span><span>'+(R?'ـ':'')+w.a+'</span>';
+  }
+  function lgRender(){
+    var all=lg.solved.length===WORDS.length&&lg.solved.every(Boolean)&&lg.i>=WORDS.length;
+    var i=Math.min(lg.i,WORDS.length-1),w=WORDS[i],ok=!!lg.solved[i];
+    $('#lg-progress').innerHTML=WORDS.map(function(x,k){return '<img src="img/i-bulb.png" alt="" class="'+(lg.solved[k]?'on':'')+(k===i&&!all?' now':'')+'">'}).join('');
+    $('#lg-img').src='img/'+w.img+'.jpg';$('#lg-img').alt=ok?w.alt:'';
+    var word=$('#lg-word');word.innerHTML=lgWord(w,ok);word.classList.toggle('done',ok);
+    $('#lg-choices').innerHTML=FORMS.map(function(f){return '<button class="bulb'+(ok&&f===w.f?' lit':'')+'" type="button" data-f="'+f+'"'+(ok?' disabled':'')+' aria-label="مصباح '+f+'"><img src="img/i-bulb.png" alt=""><span>'+f+'</span></button>'}).join('');
+    var last=i===WORDS.length-1;
+    $('#lg-msg').textContent=all?'أحسنتم! أضأتم كل المصابيح':ok?'أحسنت! أضاء المصباح':'أيّ مصباح يحمل شكل الحاء الصحيح؟';
+    var nx=$('#lg-next');nx.hidden=!ok;nx.textContent=all?'العب من جديد':last?'أضئ كل المصابيح':'الكلمة التالية';
+  }
+  $('#lg-choices').addEventListener('click',function(e){
+    var b=e.target.closest('.bulb');if(!b||b.disabled)return;
+    var w=WORDS[lg.i];if(!w)return;
+    if(b.dataset.f===w.f){lg.solved[lg.i]=true;praise();lgRender()}
+    else{b.classList.remove('no');void b.offsetWidth;b.classList.add('no')}
+  });
+  $('#lg-next').addEventListener('click',function(){
+    if(lg.i>=WORDS.length){lg={i:0,solved:[]}}else{lg.i++}
+    lgRender();
+  });
+  lgRender();
+
+  /* ---------- خريطة عُمان: ولايات فيها الحاء ---------- */
+  var OM=[{"n": "مدحاء", "b": "مد", "a": "اء", "f": "حـ", "p": [334, 102], "l": [0, -70]}, {"n": "محضة", "b": "م", "a": "ضة", "f": "ـحـ", "p": [307, 172], "l": [-66, -18]}, {"n": "صحار", "b": "ص", "a": "ار", "f": "ـحـ", "p": [360, 170], "l": [74, -34]}, {"n": "صحم", "b": "ص", "a": "م", "f": "ـحـ", "p": [380, 196], "l": [74, -4]}, {"n": "مطرح", "b": "مطر", "a": "", "f": "ح", "p": [501, 234], "l": [70, -14]}, {"n": "الحمراء", "b": "ال", "a": "مراء", "f": "ـحـ", "p": [405, 276], "l": [-84, -14]}, {"n": "منح", "b": "من", "a": "", "f": "ـح", "p": [429, 301], "l": [0, 34]}, {"n": "جعلان بني بو حسن", "b": "جعلان بني بو ", "a": "سن", "f": "حـ", "p": [554, 360], "l": [-86, 36]}, {"n": "محوت", "b": "م", "a": "وت", "f": "ـحـ", "p": [458, 463], "l": [0, 36]}, {"n": "شليم وجزر الحلانيات", "b": "شليم وجزر ال", "a": "لانيات", "f": "ـحـ", "p": [282, 676], "l": [20, -70]}, {"n": "سدح", "b": "سد", "a": "", "f": "ح", "p": [240, 760], "l": [-62, -14]}],om={i:0,ok:[]},AR='٠١٢٣٤٥٦٧٨٩';
+  function arNum(n){return String(n).split('').map(function(c){return AR[+c]}).join('')}
+  function omRender(){
+    var w=OM[om.i],ok=!!om.ok[om.i],done=om.ok.filter(Boolean).length;
+    $('#om-pins').innerHTML=OM.map(function(x,k){return '<g class="pin'+(k===om.i?' cur':'')+(om.ok[k]?' ok':'')+'" data-k="'+k+'" tabindex="0" role="button" aria-label="الولاية رقم '+arNum(k+1)+(om.ok[k]?': '+x.n:'')+'" transform="translate('+x.p[0]+' '+x.p[1]+')"><g class="pg"><image href="img/pin.png" x="-21" y="-52" width="42" height="52"/><text class="n" y="-24">'+arNum(k+1)+'</text></g><text class="lb" x="'+x.l[0]+'" y="'+x.l[1]+'">'+x.n+'</text></g>'}).join('');
+    $('#om-count').textContent='الولاية '+arNum(om.i+1)+' من '+arNum(OM.length)+' · اكتمل '+arNum(done);
+    var wd=$('#om-word');wd.innerHTML='<small>ولاية</small>'+lgWord(w,ok);
+    $('#om-choices').innerHTML=FORMS.map(function(f){return '<button type="button" class="om-ch'+(ok&&f===w.f?' ok':'')+'" data-f="'+f+'"'+(ok?' disabled':'')+'>'+f+'</button>'}).join('');
+    var all=done===OM.length;
+    $('#om-msg').textContent=all?'أحسنتم! أكملتم كل ولايات حرف الحاء':ok?'أحسنت! ولاية '+w.n:'';
+    $('#om-next').hidden=!ok||all;
+  }
+  $('#om-pins').addEventListener('click',function(e){var p=e.target.closest('.pin');if(!p)return;om.i=+p.dataset.k;omRender()});
+  $('#om-pins').addEventListener('keydown',function(e){var p=e.target.closest('.pin');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();om.i=+p.dataset.k;omRender()}});
+  $('#om-choices').addEventListener('click',function(e){
+    var b=e.target.closest('.om-ch');if(!b||b.disabled)return;
+    if(b.dataset.f===OM[om.i].f){om.ok[om.i]=true;praise();omRender()}else{b.classList.remove('no');void b.offsetWidth;b.classList.add('no')}
+  });
+  $('#om-next').addEventListener('click',function(){for(var k=1;k<=OM.length;k++){var j=(om.i+k)%OM.length;if(!om.ok[j]){om.i=j;break}}omRender()});
+  $('#om-reset').addEventListener('click',function(){om={i:0,ok:[]};omRender()});
+  omRender();
+
+  /* ---------- المرآة: الكاميرا والمؤشر وسؤال برفع اليد ---------- */
+  var MIR={stream:null,busy:false,order:[],tg:null,w:null,active:false,PL:null,plState:'',hold:{side:'',t:0},needDown:false,lastTs:0};
+  var MIR_FACES=[[.179,.485],[.357,.497],[.667,.467],[.846,.485],[.251,.434],[.4,.413],[.624,.434],[.774,.454],[.303,.375],[.427,.357],[.596,.378],[.721,.39]];
+  var MIR_WORDS=[['حصان','a-horse'],['نحلة','w-bee'],['تمساح','w-croc'],['حوت','a-whale'],['سحابة','w-cloud'],['مفتاح','w-key'],['حلزون','a-snail'],['بلح','w-dates'],['حمامة','a-dove'],['حقيبة','w-bag']];
+  var NOLEFT='اأإآدذرزوؤةءى';
+  function mirNote(t){$('#mir-note').textContent=t||''}
+  function camStop(){if(MIR.stream){MIR.stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});MIR.stream=null}var v=$('#mir-video');if(v)v.srcObject=null;$('#v-mirror').classList.remove('cam');$('#mir-cam').textContent='تشغيل الكاميرا'}
+  function camStart(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){mirNote('هذا المتصفح لا يتيح الكاميرا هنا، فتظهر صورة صف بدلاً منها، واضغطوا على الإجابة.');return}
+    navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false}).then(function(st){
+      if(document.body.dataset.view!=='mirror'){st.getTracks().forEach(function(t){t.stop()});return}
+      MIR.stream=st;var v=$('#mir-video');v.srcObject=st;var p=v.play();if(p&&p.catch)p.catch(function(){});
+      $('#v-mirror').classList.add('cam');$('#mir-cam').textContent='إيقاف الكاميرا';poseInit();
+    }).catch(function(){mirNote('لم تُفتح الكاميرا: داخل صفحة Claude لا يُسمح بها، أو رُفض الإذن. تظهر صورة صف بدلاً منها، واضغطوا على الإجابة.')});
+  }
+  function poseInit(){
+    if(MIR.PL){mirNote('كشف رفع اليد جاهز ✋');return}
+    if(MIR.plState==='loading')return;MIR.plState='loading';mirNote('جارٍ تجهيز كشف رفع اليد…');
+    var base=new URL('vendor/',location.href).href;
+    import(base+'vision_bundle.js').then(function(mp){
+      return mp.FilesetResolver.forVisionTasks(base+'wasm').then(function(fs){
+        var CDN='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+        var opt=function(m,dg){return {baseOptions:{modelAssetPath:m,delegate:dg},runningMode:'VIDEO',numPoses:8,minPoseDetectionConfidence:.4,minPosePresenceConfidence:.4,minTrackingConfidence:.4}};
+        var mk=function(m){return mp.PoseLandmarker.createFromOptions(fs,opt(m,'GPU')).catch(function(){return mp.PoseLandmarker.createFromOptions(fs,opt(m,'CPU'))})};
+        return mk(base+'pose_lite.task').catch(function(){return mk(CDN)});
+      });
+    }).then(function(pl){MIR.PL=pl;MIR.plState='ready';mirNote('كشف رفع اليد جاهز ✋')})
+      .catch(function(){MIR.plState='fail';mirNote('كشف رفع اليد غير متاح على هذا الجهاز، فاضغطوا على الإجابة.')});
+  }
+  function poses(){
+    var v=$('#mir-video');if(!MIR.PL||!MIR.stream||!v.videoWidth)return null;
+    var ts=Math.max(performance.now(),MIR.lastTs+1);MIR.lastTs=ts;
+    try{var r=MIR.PL.detectForVideo(v,ts);return {list:r.landmarks||[],vw:v.videoWidth,vh:v.videoHeight}}catch(e){return null}
+  }
+  function mirEnter(){mirReset();if(!MIR.stream)camStart()}
+  function mirReset(){MIR.busy=false;MIR.active=false;$('#mir-q').hidden=true;$('#mir-optL').hidden=true;$('#mir-optR').hidden=true;$('#mir-dim').classList.remove('on');$('#mir-ring').classList.remove('on');$('#mir-pointer').classList.remove('on');$('#mir-pick').hidden=false}
+  $('#mir-cam').addEventListener('click',function(){if(MIR.stream)camStop();else camStart()});
+  function mapPt(nx,ny,nw,nh,mirror){
+    var st=$('#mir-stage'),W=st.clientWidth,H=st.clientHeight,sc=Math.max(W/nw,H/nh),ox=(W-nw*sc)/2,oy=(H-nh*sc)/2;
+    var x=ox+nx*nw*sc,y=oy+ny*nh*sc;if(mirror)x=W-x;return [x,y,sc];
+  }
+  function mirTargets(){
+    var st=$('#mir-stage'),W=st.clientWidth,H=st.clientHeight,list=null;
+    if(MIR.stream){
+      var P=poses();
+      if(P&&P.list.length){list=P.list.map(function(lm){var n=lm[0],ls=lm[11],rs=lm[12],p=mapPt(n.x,n.y,P.vw,P.vh,true),sw=Math.abs(ls.x-rs.x)*P.vw*p[2];return [p[0],p[1],Math.max(60,sw*.55)]})}
+    }else{
+      var img=$('#mir-fallback'),nw=img.naturalWidth||1376,nh=img.naturalHeight||768;
+      list=MIR_FACES.map(function(f){var p=mapPt(f[0],f[1],nw,nh,false);return [p[0],p[1],Math.max(56,56*p[2]*nw/1376)]});
+    }
+    if(!list||!list.length)list=[[W*(.3+Math.random()*.4),H*(.38+Math.random()*.2),Math.min(W,H)*.12]];
+    return Promise.resolve(list);
+  }
+  function wordParts(word){
+    var A=Array.from(word),i=A.indexOf('ح'),prev=i>0?A[i-1]:'',next=i<A.length-1;
+    var jp=prev&&NOLEFT.indexOf(prev)<0;return {b:A.slice(0,i).join(''),a:A.slice(i+1).join(''),f:jp?(next?'ـحـ':'ـح'):(next?'حـ':'ح')};
+  }
+  function placeOpts(){
+    var tg=MIR.tg,st=$('#mir-stage'),W=st.clientWidth,H=st.clientHeight,o=$('#mir-optL'),ow=o.offsetWidth||140;
+    var q=$('#mir-q'),sr=st.getBoundingClientRect(),qr=q.getBoundingClientRect(),low=q.classList.contains('low');var off=Math.max(tg[2]*3,ow*1.3),y;
+    if(low)y=Math.max(ow*.8,Math.min(qr.top-sr.top-ow*.75,tg[1]+tg[2]*.4));else y=Math.min(H-ow*.9,Math.max(qr.bottom-sr.top+ow*.62,tg[1]+tg[2]*.4));
+    var xl=Math.max(ow*.62,tg[0]-off),xr=Math.min(W-ow*.62,tg[0]+off);
+    $('#mir-optL').style.left=xl+'px';$('#mir-optL').style.top=y+'px';$('#mir-optR').style.left=xr+'px';$('#mir-optR').style.top=y+'px';
+  }
+  function mirQuestion(){
+    if(!MIR.order.length){MIR.order=MIR_WORDS.map(function(_,i){return i});for(var i=MIR.order.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=MIR.order[i];MIR.order[i]=MIR.order[j];MIR.order[j]=t}}
+    var w=MIR_WORDS[MIR.order.shift()],p=wordParts(w[0]);p.n=w[0];MIR.w=p;
+    $('#mir-img').src='img/'+w[1]+'.jpg';$('#mir-img').alt=w[0];
+    $('#mir-word').innerHTML=lgWord(p,false);
+    var wrong=FORMS.filter(function(f){return f!==p.f});wrong=wrong[Math.floor(Math.random()*wrong.length)];
+    var right=Math.random()<.5;
+    [['#mir-optR',right?p.f:wrong],['#mir-optL',right?wrong:p.f]].forEach(function(x){var b=$(x[0]);b.dataset.f=x[1];$('.f',b).textContent=x[1];b.className='mir-opt';b.style.setProperty('--p',0);b.disabled=false;b.hidden=false});
+    var m=$('#mir-msg');m.classList.remove('warn');
+    m.textContent=MIR.PL&&MIR.stream?'ارفع يدك نحو شكل الحاء الصحيح ✋':'اختر شكل الحاء الصحيح';
+    var stH=$('#mir-stage').clientHeight;$('#mir-q').classList.toggle('low',MIR.tg[1]<stH*.42);$('#mir-q').hidden=false;placeOpts();MIR.active=true;MIR.hold={side:'',t:0};MIR.needDown=false;
+    if(MIR.PL&&MIR.stream)requestAnimationFrame(watch);
+  }
+  function choose(side){
+    if(!MIR.active)return;var b=$(side==='R'?'#mir-optR':'#mir-optL');if(b.disabled)return;
+    var m=$('#mir-msg');
+    if(b.dataset.f===MIR.w.f){
+      MIR.active=false;b.classList.add('ok');$(side==='R'?'#mir-optL':'#mir-optR').classList.add('no');
+      $('#mir-word').innerHTML=lgWord(MIR.w,true);praise();m.classList.remove('warn');m.textContent='أحسنت! '+MIR.w.n;
+    }else{
+      b.classList.remove('no');void b.offsetWidth;b.classList.add('no');b.disabled=true;m.classList.add('warn');m.textContent='حاول مرة أخرى باليد الأخرى';MIR.needDown=true;
+    }
+  }
+  $('#mir-optL').addEventListener('click',function(){choose('L')});
+  $('#mir-optR').addEventListener('click',function(){choose('R')});
+  function watch(){
+    if(!MIR.active||document.body.dataset.view!=='mirror'||!MIR.stream)return;
+    var P=poses(),side='';
+    if(P&&P.list.length&&MIR.tg){
+      var best=null,bd=1e9;
+      P.list.forEach(function(lm){var p=mapPt(lm[0].x,lm[0].y,P.vw,P.vh,true),d=Math.hypot(p[0]-MIR.tg[0],p[1]-MIR.tg[1]);if(d<bd){bd=d;best=lm}});
+      if(best){
+        var sw=Math.abs(best[11].x-best[12].x)||.1,up=function(w,s){return best[w].visibility>.4&&best[w].y<best[s].y-sw*.35};
+        var R=up(16,12),L=up(15,11);
+        if(R&&!L)side='R';else if(L&&!R)side='L';
+        if(Math.abs(bd)<MIR.tg[2]*4){MIR.tg[0]+=(mapPt(best[0].x,best[0].y,P.vw,P.vh,true)[0]-MIR.tg[0])*.15}
+      }
+    }
+    if(MIR.needDown){if(!side)MIR.needDown=false;side=''}
+    var now=performance.now();
+    ['L','R'].forEach(function(s){var b=$(s==='R'?'#mir-optR':'#mir-optL');b.classList.toggle('raise',side===s&&!b.disabled)});
+    if(side&&!$(side==='R'?'#mir-optR':'#mir-optL').disabled){
+      if(MIR.hold.side!==side)MIR.hold={side:side,t:now};
+      var pr=Math.min(1,(now-MIR.hold.t)/800);$(side==='R'?'#mir-optR':'#mir-optL').style.setProperty('--p',pr*100);
+      $(side==='R'?'#mir-optL':'#mir-optR').style.setProperty('--p',0);
+      if(pr>=1){MIR.hold={side:'',t:0};choose(side)}
+    }else{MIR.hold={side:'',t:0};$('#mir-optL').style.setProperty('--p',0);$('#mir-optR').style.setProperty('--p',0)}
+    if(MIR.active)setTimeout(function(){requestAnimationFrame(watch)},60);
+  }
+  function mirPick(){
+    if(MIR.busy)return;MIR.busy=true;MIR.active=false;$('#mir-q').hidden=true;$('#mir-optL').hidden=true;$('#mir-optR').hidden=true;$('#mir-pick').hidden=true;
+    var dim=$('#mir-dim'),ring=$('#mir-ring'),ptr=$('#mir-pointer'),st=$('#mir-stage');
+    dim.classList.remove('on');ring.classList.remove('on');
+    mirTargets().then(function(list){
+      var tg=list[Math.floor(Math.random()*list.length)],W=st.clientWidth,H=st.clientHeight;MIR.tg=tg.slice();
+      var still=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+      var way=[];for(var i=0;i<6;i++)way.push([W*(.12+Math.random()*.76),H*(.25+Math.random()*.5)]);way.push([tg[0],tg[1]]);
+      var t0=null,DUR=still?1:3400;ptr.classList.add('on');
+      function step(now){
+        if(t0===null)t0=now;var u=Math.min(1,(now-t0)/DUR),e=1-Math.pow(1-u,3),pos=e*(way.length);
+        var k=Math.min(way.length-1,Math.floor(pos)),f=pos-k,a=k===0?[W/2,H*.5]:way[k-1],b=way[k];
+        var px=a[0]+(b[0]-a[0])*f,py=a[1]+(b[1]-a[1])*f;if(u>=1){px=tg[0];py=tg[1]}
+        ptr.style.left=px+'px';ptr.style.top=(py-tg[2]*.9)+'px';
+        if(u<1&&document.body.dataset.view==='mirror'){requestAnimationFrame(step);return}
+        dim.style.setProperty('--x',tg[0]+'px');dim.style.setProperty('--y',tg[1]+'px');dim.style.setProperty('--r',tg[2]+'px');
+        ring.style.setProperty('--r',tg[2]+'px');ring.style.left=tg[0]+'px';ring.style.top=tg[1]+'px';
+        dim.classList.add('on');ring.classList.add('on');
+        setTimeout(function(){if(document.body.dataset.view!=='mirror')return;ptr.classList.remove('on');mirQuestion();MIR.busy=false},700);
+      }
+      requestAnimationFrame(step);
+    });
+  }
+  $('#mir-pick').addEventListener('click',mirPick);
+  $('#mir-again').addEventListener('click',function(){mirReset();mirPick()});
+  window.addEventListener('resize',function(){if(MIR.active||!$('#mir-q').hidden)placeOpts()});
+
+  /* ---------- صندوق المجموعات ---------- */
+  var chAud=null,chPrimed=false;try{chAud=new Audio('audio/chest-open.mp3');chAud.preload='auto'}catch(e){}
+  function chSay(){if(!chAud)return;try{chAud.muted=false;chAud.currentTime=0;var p=chAud.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}
+  function chPrime(){if(!chAud||chPrimed)return;chPrimed=true;try{chAud.muted=true;var p=chAud.play();if(p&&p.then)p.then(function(){chAud.pause();chAud.currentTime=0;chAud.muted=false}).catch(function(){chAud.muted=false})}catch(e){}}
+  var CH={open:[false,false,false,false],busy:[false,false,false,false],t0:performance.now()},LKX=[22,40.7,59.3,78];
+  var kys=$$('#chest-stage .ky'),still=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function chTick(now){
+    var a0=still?0.6:(now-CH.t0)/1000*0.42;
+    kys.forEach(function(k,i){
+      if(CH.open[i]||CH.busy[i])return;
+      var a=a0+i*Math.PI/2;
+      k.style.left=(50+Math.cos(a)*42)+'%';k.style.top=(46+Math.sin(a)*37)+'%';
+      k.style.rotate=(Math.sin(a*2+i)*14)+'deg';
+    });
+    if(!still)requestAnimationFrame(chTick);
+  }
+  function chMsg(){var n=CH.open.filter(Boolean).length;
+    $('#chest-msg').textContent=n===4?'فُتح الصندوق! أحسنتم يا مستكشفي حرف الحاء':n?'فُتح '+['','قفل واحد','قفلان','ثلاثة أقفال'][n]+' من أربعة':'كل مجموعة تنهي عملها تضغط مفتاحها ليفتح قفلها';
+    $('#chest-reset').hidden=n===0;}
+  kys.forEach(function(k,i){k.addEventListener('click',function(){
+    if(CH.open[i]||CH.busy[i])return;CH.busy[i]=true;chPrime();
+    k.classList.add('go');k.style.left=(27+LKX[i]*0.46)+'%';k.style.top='58%';k.style.rotate='0deg';
+    setTimeout(function(){
+      CH.open[i]=true;CH.busy[i]=false;k.classList.add('gone');
+      $('#chest .lk[data-k="'+i+'"]').classList.add('open');chMsg();
+      if(CH.open.every(Boolean))setTimeout(function(){if(!CH.open.every(Boolean))return;$('#chest-img').src='img/chest-open.png';$('#chest').classList.add('won');chSay()},750);
+    },still?0:720);
+  })});
+  $('#chest-reset').addEventListener('click',function(){
+    CH.open=[false,false,false,false];CH.busy=[false,false,false,false];
+    kys.forEach(function(k){k.classList.remove('go','gone')});$$('#chest .lk').forEach(function(l){l.classList.remove('open')});
+    $('#chest-img').src='img/chest-closed.png';$('#chest').classList.remove('won');if(chAud){try{chAud.pause()}catch(e){}}chMsg();chTick(performance.now());
+  });
+  $('#chest').addEventListener('click',function(){if(this.classList.contains('won'))chSay()});
+  chTick(performance.now());
+
+  /* ---------- نكتب الحاء: القلم يكتب داخل قوقعة الحلزون ---------- */
+  (function(){
+    var ink=$('#write-ink'),pen=$('#write-pen'),svg=$('#write-svg');if(!ink||!pen)return;
+    var L=ink.getTotalLength(),t0=null,DUR=3600,HOLD=1600,raf=0;
+    var still=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+    ink.style.strokeDasharray=L+' '+L;
+    function place(u){
+      ink.style.strokeDashoffset=L*(1-u);
+      var p=ink.getPointAtLength(L*u);pen.setAttribute('transform','translate('+(270+p.x*1.25)+' '+(35+p.y*1.25)+')');
+    }
+    function frame(now){
+      raf=0;if(!svg.getClientRects().length){t0=null;return}
+      if(t0===null)t0=now;var e=(now-t0)%(DUR+HOLD),u=Math.min(1,e/DUR);
+      u=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;place(u);raf=requestAnimationFrame(frame);
+    }
+    function start(){t0=null;if(still){place(1);return}if(!raf)raf=requestAnimationFrame(frame)}
+    $('#write-again').addEventListener('click',start);
+    $('#tab-write').addEventListener('click',function(){setTimeout(start,30)});
+    place(still?1:0);
+  })();
+
+  /* ---------- مؤقت البوصلة: دقيقتان ---------- */
+  (function(){
+    var TOTAL=120,left=TOTAL*1000,end=0,run=false,raf=0,ac=null,AR='٠١٢٣٤٥٦٧٨٩';
+    var box=$('#ctimer');if(!box)return;
+    function ar(n){return String(n).replace(/[0-9]/g,function(d){return AR[+d]})}
+    function draw(ms){
+      var sec=Math.ceil(ms/1000),m=Math.floor(sec/60),s=sec%60,f=ms/(TOTAL*1000);
+      $('#ct-digits').textContent=sec<=0?'انتهى الوقت':ar(m)+':'+ar(s<10?'0'+s:s);
+      var arc=$('#ct-arc');arc.style.strokeDashoffset=String(1000*(1-f));
+      arc.style.stroke=f>.5?'#3f8f5a':f>.2?'#f4a836':'#d6452c';
+      $('#ct-needle').style.transform='rotate('+(360*(1-f))+'deg)';
+      box.classList.toggle('last',sec>0&&sec<=10);box.classList.toggle('done',sec<=0);
+    }
+
+    /* موسيقى عمل حماسية تُولَّد في المتصفح */
+    var mus={on:true,playing:false,timer:0,next:0,step:0,master:null,noise:null,gap:0};
+    var song=null;try{song=new Audio('audio/nasheed.mp3');song.preload='auto';song.addEventListener('ended',function(){if(mus.playing)mus.gap=setTimeout(function(){if(mus.playing){song.currentTime=0;var p=song.play();if(p&&p.catch)p.catch(function(){})}},1600)})}catch(e){}
+    var BPM=124,SPB=60/BPM/4;
+    var CH=[[50,57,62,65],[46,53,58,62],[53,60,65,69],[48,55,60,64]];
+    var LEAD=[0,2,1,3,2,1,3,2, 0,1,2,3,3,2,1,0];
+    function hz(m){return 440*Math.pow(2,(m-69)/12)}
+    function mctx(){ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(!mus.master){mus.master=ac.createGain();mus.master.gain.value=.3;mus.master.connect(ac.destination);
+      var len=ac.sampleRate*.25,b=ac.createBuffer(1,len,ac.sampleRate),d=b.getChannelData(0);for(var i=0;i<len;i++)d[i]=Math.random()*2-1;mus.noise=b}return ac}
+    function tone(type,f,t,dur,vol,cut){var o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);var out=g;
+      if(cut){var fl=ac.createBiquadFilter();fl.type='lowpass';fl.frequency.value=cut;g.connect(fl);out=fl}
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);out.connect(mus.master);o.start(t);o.stop(t+dur+.05)}
+    function kick(t){var o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g);g.connect(mus.master);o.start(t);o.stop(t+.25)}
+    function hit(t,hp,dur,vol){var s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=mus.noise;f.type='highpass';f.frequency.value=hp;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(g);g.connect(mus.master);s.start(t);s.stop(t+dur+.02)}
+    function sched(){
+      while(mus.next<ac.currentTime+.12){
+        var st=mus.step%16,bar=Math.floor(mus.step/16)%4,c=CH[bar],t=mus.next,urgent=left<=10000;
+        if(st%4===0)kick(t);
+        if(st===4||st===12)hit(t,1200,.16,.5);
+        if(st%2===0||urgent)hit(t,7000,.04,urgent?.22:.16);
+        if(st%2===0)tone('sawtooth',hz(c[0]-12),t,SPB*1.8,.22,700);
+        if(st===0)c.slice(1).forEach(function(n){tone('triangle',hz(n),t,SPB*14,.05,2000)});
+        mus.next+=SPB;mus.step++;
+      }
+    }
+    function musStart(){if(!mus.on||mus.playing)return;try{mctx();if(ac.state==='suspended')ac.resume();mus.playing=true;mus.step=0;mus.next=ac.currentTime+.05;mus.master.gain.cancelScheduledValues(ac.currentTime);mus.master.gain.setValueAtTime(.16,ac.currentTime);sched();mus.timer=setInterval(sched,25);box.classList.add('playing')}catch(e){}
+      if(song){try{clearTimeout(mus.gap);var p=song.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}}
+    function musStop(){if(!mus.playing)return;mus.playing=false;clearInterval(mus.timer);clearTimeout(mus.gap);if(song){try{song.pause()}catch(e){}}box.classList.remove('playing');try{var t=ac.currentTime;mus.master.gain.cancelScheduledValues(t);mus.master.gain.setValueAtTime(mus.master.gain.value,t);mus.master.gain.linearRampToValueAtTime(0,t+.25);setTimeout(function(){if(!mus.playing)mus.master.gain.setValueAtTime(.16,ac.currentTime)},320)}catch(e){}}
+    window.ctMusicStop=musStop;
+    $('#ct-music').addEventListener('click',function(){mus.on=!mus.on;this.setAttribute('aria-pressed',mus.on);if(!mus.on)musStop();else if(run)musStart()});
+    function chime(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(function(t,i){var o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=[784,988,1319][i];g.gain.setValueAtTime(0,ac.currentTime+t);g.gain.linearRampToValueAtTime(.25,ac.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t+.6);o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+.65)})}catch(e){}}
+    function tick(){raf=0;if(!run)return;left=Math.max(0,end-Date.now());draw(left);if(left<=0){run=false;musStop();$('#ct-go').textContent='ابدأ';setTimeout(chime,280);return}raf=requestAnimationFrame(tick)}
+    $('#ct-go').addEventListener('click',function(){
+      try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}
+      if(run){run=false;musStop();left=Math.max(0,end-Date.now());this.textContent='تابع';return}
+      if(left<=0)left=TOTAL*1000;end=Date.now()+left;run=true;this.textContent='إيقاف مؤقت';musStart();if(!raf)raf=requestAnimationFrame(tick);
+    });
+    $('#ct-reset').addEventListener('click',function(){run=false;musStop();if(song){try{song.currentTime=0}catch(e){}}left=TOTAL*1000;$('#ct-go').textContent='ابدأ';draw(left)});
+    draw(left);
+  })();
+
+  /* ---------- لعبة أطفئ الحاء: حروف كرتونية تتجوّل ونار حيّة وإطفائي يتحرك ---------- */
+  (function(){
+    var arena=$('#fire-arena');if(!arena)return;
+    var cv=$('#fire-cv'),cx=cv.getContext('2d'),layer=$('#fire-letters'),kid=$('#fire-kid');
+    var TARGETS=['ha1','ha2','ha3','ha4','ha5'],DIST=['jim','kha','ain','ghain','mim','dal','kaf','fa','sin','heh'];
+    var NAME={ha1:'ح',ha2:'ح',ha3:'ح',ha4:'ح',ha5:'ح',jim:'ج',kha:'خ',ain:'ع',ghain:'غ',mim:'م',dal:'د',kaf:'ك',fa:'ف',sin:'س',heh:'ه'};
+    var COLS=[['#ff5d5d','#a3201f'],['#4fa8ff','#1c5aa8'],['#5fd36b','#1f7a32'],['#b47cff','#5b2aa8'],['#ffb02e','#a35e00'],['#ff7ac0','#a3226a'],['#2fd1c4','#137a72']];
+    var W=0,H=0,DPR=1,L=[],P=[],left=0,total=0,raf=0,last=0,won=false,queue=[],job=null;
+    var K={x:0,y:0,w:0,h:0,flip:false,tx:0,ty:0};
+    var still=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+    function arN(n){return String(n).replace(/[0-9]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[+d]})}
+    function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+    function count(){$('#fire-count').textContent='أطفأتَ '+arN(total-left)+' من '+arN(total)}
+    function msg(t,w){var m=$('#fire-msg');m.textContent=t;m.classList.toggle('warn',!!w)}
+    function size(){var r=arena.getBoundingClientRect();W=r.width;H=r.height;DPR=Math.min(2,window.devicePixelRatio||1);cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);K.h=H*.42;K.w=K.h*374/520;kid.style.height=K.h+'px';var fs=Math.min(H*.21,W*.12);L.forEach(function(l){l.fs=fs;l.el.style.height=fs+'px';l.w=l.el.offsetWidth||fs*.8;l.h=fs})}
+    function build(){
+      layer.innerHTML='';L=[];P=[];queue=[];job=null;won=false;
+      var d=shuffle(DIST.slice()).slice(0,7),all=shuffle(TARGETS.map(function(t){return [t,1]}).concat(d.map(function(t){return [t,0]})));
+      total=left=TARGETS.length;size();
+      all.forEach(function(x,i){
+        var b=document.createElement('button');b.type='button';b.className='fl';b.setAttribute('aria-label','حرف '+NAME[x[0]]+' يحترق');var im=new Image();im.src='img/lt/'+x[0]+'.png';im.alt='';im.draggable=false;b.appendChild(im);layer.appendChild(b);
+        var l={el:b,h1:!!x[1],burn:true,x:0,y:0,vx:0,vy:0,a:Math.random()*6.28,rot:0,vr:0,w:0,h:0,fs:0,hold:false,steam:0};
+        L.push(l);b.addEventListener('click',function(){hit(l)});im.addEventListener('load',function(){l.w=b.offsetWidth||l.w});l.name=NAME[x[0]];
+      });
+      size();
+      L.forEach(function(l,i){var col=i%4,row=Math.floor(i/4);l.x=W*(.06+col*.19)+Math.random()*W*.06;l.y=H*(.12+row*.27)+Math.random()*H*.05;var sp=(still?0:1)*(W*.05+Math.random()*W*.05);var a=Math.random()*6.28;l.vx=Math.cos(a)*sp;l.vy=Math.sin(a)*sp*.6;l.vr=(Math.random()-.5)*40});
+      K.flip=false;K.x=W-K.w-W*.01;K.y=H-K.h;K.tx=K.x;K.ty=K.y;
+      count();msg('اضغط على كل حرف حاء يحترق ليُطفئه الإطفائي');$('#fire-again').hidden=true;
+      if(!raf){last=performance.now();raf=requestAnimationFrame(loop)}
+    }
+    function hit(l){
+      if(won||!l.burn)return;
+      if(l.h1){if(job&&job.l===l)return;if(queue.indexOf(l)<0)queue.push(l);l.hold=true;if(!job)nextJob()}
+      else{l.el.classList.remove('no');void l.el.offsetWidth;l.el.classList.add('no');l.flare=1;msg('هذا ليس حرف الحاء!',true)}
+    }
+    function nextJob(){
+      var l=queue.shift();if(!l)return;job={l:l,t:0,phase:'walk'};
+      var cxl=l.x+l.w/2,cyl=l.y+l.h*.45,d=Math.max(W*.14,l.w*.9);
+      K.flip=cxl>W*.55;
+      var nx=K.flip?cxl-d:cxl+d,ny=cyl+H*.05;
+      var ox=K.flip?K.w*(1-.13):K.w*.13,oy=K.h*.3;
+      K.tx=Math.max(-K.w*.1,Math.min(W-K.w*.9,nx-ox));K.ty=Math.max(H*.02,Math.min(H-K.h,ny-oy));
+      kid.style.transform=kidT();
+    }
+    function kidT(){return 'translate('+K.x+'px,'+K.y+'px)'+(K.flip?' scaleX(-1)':'')+(job&&job.phase==='walk'?' rotate('+Math.sin(performance.now()/90)*4+'deg)':'')}
+    function nozzle(){return [K.x+(K.flip?K.w*(1-.06):K.w*.06),K.y+K.h*.27]}
+    function emit(x,y,kind,n,spread,o){for(var i=0;i<n;i++){var p={x:x+(Math.random()-.5)*spread,y:y,kind:kind,life:0};
+      if(kind==='f'){p.vx=(Math.random()-.5)*30;p.vy=-(70+Math.random()*90)*(o||1);p.max=.55+Math.random()*.45;p.s=(o||1)*(6+Math.random()*9)}
+      else if(kind==='s'){p.vx=(Math.random()-.5)*20;p.vy=-(30+Math.random()*30);p.max=1.4+Math.random();p.s=10+Math.random()*10}
+      else if(kind==='v'){p.vx=(Math.random()-.5)*40;p.vy=-(40+Math.random()*50);p.max=1+Math.random()*.8;p.s=12+Math.random()*14}
+      P.push(p)}}
+    function water(x0,y0,x1,y1){for(var i=0;i<5;i++){var T=.42+Math.random()*.1,g=900;var vx=(x1-x0)/T+(Math.random()-.5)*40,vy=(y1-y0-.5*g*T*T)/T+(Math.random()-.5)*40;P.push({x:x0,y:y0,vx:vx,vy:vy,kind:'w',life:0,max:T+.05,s:4+Math.random()*4,g:g})}}
+    var spr={};
+    function sprite(col){if(spr[col])return spr[col];var c=document.createElement('canvas');c.width=c.height=64;var g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,col);r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,64,64);spr[col]=c;return c}
+    function fireCol(u){return u<.07?'rgba(255,240,170,1)':u<.3?'rgba(255,190,60,1)':u<.62?'rgba(255,110,20,1)':'rgba(200,40,15,1)'}
+    function loop(now){
+      raf=0;if(!arena.getClientRects().length||!$('#p-fire').classList.contains('on')){return}
+      var dt=Math.min(.05,(now-last)/1000);last=now;
+      if(Math.abs(arena.clientWidth-W)>1||Math.abs(arena.clientHeight-H)>1)size();
+      L.forEach(function(l){
+        if(!(l.hold&&job&&job.l===l)){
+          l.a+=(Math.random()-.5)*dt*2.5;var sp=Math.hypot(l.vx,l.vy)||1;if(l.burn&&!still){l.vx+=Math.cos(l.a)*W*.03*dt;l.vy+=Math.sin(l.a)*H*.03*dt}
+          var mx=l.burn?W*.11:W*.02;sp=Math.hypot(l.vx,l.vy);if(sp>mx){l.vx*=mx/sp;l.vy*=mx/sp}
+          if(!l.burn){l.vx*=.98;l.vy*=.98;l.vr*=.98}
+          l.x+=l.vx*dt;l.y+=l.vy*dt;l.rot+=l.vr*dt;if(l.burn)l.rot=Math.max(-25,Math.min(25,l.rot));if(Math.abs(l.rot)>=25)l.vr*=-1;
+          var top=H*.1;if(l.x<0){l.x=0;l.vx=Math.abs(l.vx)}if(l.x>W-l.w){l.x=W-l.w;l.vx=-Math.abs(l.vx)}if(l.y<top){l.y=top;l.vy=Math.abs(l.vy)}if(l.y>H-l.h){l.y=H-l.h;l.vy=-Math.abs(l.vy)}
+        }
+        l.el.style.transform='translate('+l.x+'px,'+l.y+'px) rotate('+l.rot+'deg)';
+        if(l.burn){var fl=l.flare||0;emit(l.x+l.w/2,l.y+l.h*.32,'f',fl>0?7:3,l.w*.75,fl>0?1.5:1);if(Math.random()<.25)emit(l.x+l.w/2,l.y+l.h*.1,'s',1,l.w*.4);if(fl>0)l.flare=Math.max(0,fl-dt*2)}
+        if(l.steam>0){emit(l.x+l.w/2,l.y+l.h*.3,'v',2,l.w*.6);l.steam-=dt}
+      });
+      for(var i=0;i<L.length;i++)for(var j=i+1;j<L.length;j++){var A=L[i],B=L[j],dx=(B.x+B.w/2)-(A.x+A.w/2),dy=(B.y+B.h/2)-(A.y+A.h/2),dd=Math.hypot(dx,dy)||1,mn=(A.w+B.w)*.5;
+        if(dd<mn){var f=(mn-dd)/mn*W*.9*dt,ux=dx/dd,uy=dy/dd;if(!(A.hold&&job&&job.l===A)){A.vx-=ux*f*8;A.vy-=uy*f*8}if(!(B.hold&&job&&job.l===B)){B.vx+=ux*f*8;B.vy+=uy*f*8}}}
+      // firefighter
+      if(job){
+        var k=Math.min(1,dt*4.5);K.x+=(K.tx-K.x)*k;K.y+=(K.ty-K.y)*k;
+        var l=job.l;
+        if(job.phase==='walk'&&Math.hypot(K.tx-K.x,K.ty-K.y)<4){job.phase='spray';job.t=0}
+        if(job.phase==='spray'){job.t+=dt;var n=nozzle();water(n[0],n[1],l.x+l.w/2,l.y+l.h*.45);
+          if(job.t>1.1){l.burn=false;l.hold=false;l.steam=1.2;l.el.classList.add('out');l.el.setAttribute('aria-label','حرف '+l.name+' أُطفئ');left--;count();
+            if(left===0){won=true;praise();msg('فزت! أطفأتَ كل حروف الحاء');$('#fire-again').hidden=false;L.forEach(function(o){if(o.burn){o.burn=false;o.steam=1}})}
+            else msg('أحسنت! بقي '+arN(left));
+            job=null;nextJob();
+          }
+        }
+      }
+      kid.style.transform=kidT();
+      // particles
+      cx.clearRect(0,0,W,H);
+      for(var i=P.length-1;i>=0;i--){var p=P[i];p.life+=dt;if(p.life>p.max){P.splice(i,1);continue}
+        if(p.g)p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.kind==='f'){p.vx+=(Math.random()-.5)*120*dt;}
+      }
+      cx.globalCompositeOperation='source-over';
+      P.forEach(function(p){if(p.kind==='s'||p.kind==='v'){var u=p.life/p.max,sz=p.s*(1+u*2.2);cx.globalAlpha=(p.kind==='v'?.55:.28)*(1-u);cx.drawImage(sprite(p.kind==='v'?'rgba(240,248,255,1)':'rgba(60,55,55,1)'),p.x-sz,p.y-sz,sz*2,sz*2)}});
+      cx.globalCompositeOperation='lighter';
+      P.forEach(function(p){if(p.kind==='f'){var u=p.life/p.max,sz=p.s*(.55+Math.sin(u*Math.PI)*.9);cx.globalAlpha=.75*(1-u*u);cx.drawImage(sprite(fireCol(u)),p.x-sz,p.y-sz,sz*2,sz*2)}});
+      cx.globalCompositeOperation='source-over';
+      P.forEach(function(p){if(p.kind==='w'){cx.globalAlpha=.85;cx.drawImage(sprite('rgba(110,200,255,1)'),p.x-p.s*1.6,p.y-p.s*1.6,p.s*3.2,p.s*3.2)}});
+      cx.globalAlpha=1;
+      raf=requestAnimationFrame(loop);
+    }
+    $('#fire-again').addEventListener('click',build);
+    $('#tab-fire').addEventListener('click',function(){setTimeout(function(){if(!L.length||won)build();else{size();if(!raf){last=performance.now();raf=requestAnimationFrame(loop)}}},40)});
+    window.addEventListener('resize',function(){if(L.length)size()});
+  })();
+
+  /* ---------- التكبير ---------- */
+  function closeSpot(){$('#spot').classList.remove('on')}
+  $$('.card,.good,.shop').forEach(function(b){b.addEventListener('click',function(){
+    var si=$('#spot-img');si.src=b.dataset.img;si.classList.toggle('obj',!!b.dataset.obj);
+    $('#spot-word').innerHTML=b.dataset.word;
+    $('#spot').classList.add('on');$('#spot').focus();
+  })});
+  $('#spot').addEventListener('click',closeSpot);
+
+  /* ---------- خانات الوسائط + الحفظ في المتصفح ---------- */
+  var db=null,urls={},current=null,picker=$('#file-picker');
+  function openDB(){return new Promise(function(res){try{var r=indexedDB.open('haa-lesson',1);
+    r.onupgradeneeded=function(){r.result.createObjectStore('slots')};
+    r.onsuccess=function(){res(r.result)};r.onerror=function(){res(null)};r.onblocked=function(){res(null)}}catch(e){res(null)}})}
+  function dbDo(mode,fn){if(!db)return;try{fn(db.transaction('slots',mode).objectStore('slots'))}catch(e){}}
+  function apply(slot,blob){
+    var key=slot.dataset.slot,box=$(':scope > .slot-media',slot);
+    if(urls[key]){URL.revokeObjectURL(urls[key]);delete urls[key]}
+    box.innerHTML='';
+    if(!blob){slot.classList.remove('filled');return}
+    var url=urls[key]=URL.createObjectURL(blob),el;
+    if(slot.dataset.kind==='video'){el=document.createElement('video');el.controls=true;el.playsInline=true;el.preload='metadata'}
+    else{el=document.createElement('img');el.alt=''}
+    el.src=url;box.appendChild(el);slot.classList.add('filled');
+  }
+  $$('.slot').forEach(function(slot){
+    var tools=$(':scope > .slot-tools',slot);
+    $('.pick',tools).addEventListener('click',function(e){e.stopPropagation();current=slot;picker.value='';picker.accept=slot.dataset.kind==='video'?'video/*':'image/*';picker.click()});
+    $('.clear',tools).addEventListener('click',function(e){e.stopPropagation();apply(slot,null);dbDo('readwrite',function(s){s.delete(slot.dataset.slot)})});
+  });
+  picker.addEventListener('change',function(){
+    var f=picker.files&&picker.files[0];if(!f||!current)return;
+    var slot=current;apply(slot,f);dbDo('readwrite',function(s){s.put(f,slot.dataset.slot)});
+  });
+  openDB().then(function(d){db=d;if(!db)return;
+    $$('.slot').forEach(function(slot){dbDo('readonly',function(s){var r=s.get(slot.dataset.slot);r.onsuccess=function(){if(r.result)apply(slot,r.result)}})});
+  });
+
+  show(location.hash.slice(1)||'map');paintMap();
+})();
+</script>
+</body>
+</html>

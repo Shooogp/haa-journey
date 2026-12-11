@@ -309,6 +309,38 @@ body.setup .slot-tools,.slot.needs:not(.filled)>.slot-tools{display:flex}
 .ctimer.done .ct-digits{fill:#ff9a80;font-size:19px}
 @media (max-width:900px){#fp-chest{--ctw:120px}#fp-chest .chest-stage{width:min(100cqw,calc(100cqh * 1.5))}.ctimer{top:auto;bottom:40px;transform:none}}
 
+
+/* ---------- قوانين التعلّم التعاوني ---------- */
+#fp-rules{overflow:clip;grid-template-rows:auto 1fr auto;gap:2.2cqh;place-items:stretch;padding:0 1cqw}
+.ru-title{justify-self:center;display:flex;align-items:center;gap:14px;background:#7a4a2a;border:5px solid #5d3a1e;border-radius:18px;padding:.15em 1.1em .3em;color:var(--paper);font-family:var(--display);font-weight:700;font-size:min(5.6cqh,3.4cqw);line-height:1.6;box-shadow:0 7px 0 rgba(0,0,0,.35);position:relative}
+.ru-title::before,.ru-title::after{content:"";position:absolute;top:100%;width:6px;height:2.6cqh;background:#5d3a1e}
+.ru-title::before{right:14%}.ru-title::after{left:14%}
+.ru-title svg{width:1em;height:1em;flex:none}
+.ru-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.6cqw;min-height:0}
+.ru-card{position:relative;border:0;padding:0;background:none;perspective:1400px;min-height:0;cursor:pointer;font:inherit;color:inherit}
+.ru-in{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.3,1.45,.5,1)}
+.ru-card.open .ru-in{transform:rotateY(180deg)}
+.ru-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:24px;border:5px solid #5d3a1e;box-shadow:0 10px 0 rgba(0,0,0,.35);overflow:hidden}
+.ru-back{background:radial-gradient(circle at 50% 42%,#3e8a64 0%,#24503f 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqh}
+.ru-back::before{content:"";position:absolute;inset:10px;border:3px dashed rgba(255,248,230,.35);border-radius:16px}
+.ru-seal{width:min(15cqh,9cqw);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 38% 32%,#ff7a62,#b8321f 70%);border:5px solid #ffd76a;display:grid;place-items:center;color:var(--paper);font-family:var(--display);font-weight:700;font-size:min(8cqh,5cqw);box-shadow:0 6px 0 rgba(0,0,0,.3)}
+.ru-back .ru-q{color:#ffd76a;font-family:var(--display);font-weight:700;font-size:min(3.8cqh,2.3cqw);animation:bob 1.6s ease-in-out infinite}
+.ru-front{transform:rotateY(180deg);background:linear-gradient(170deg,#fffaf0 0%,#f6e4b8 100%);display:grid;grid-template-rows:auto 1fr auto;justify-items:center;padding:1.6cqh 1cqw 2cqh}
+.ru-front .ru-seal{width:min(9cqh,5.4cqw);font-size:min(5cqh,3cqw);border-width:4px;margin-top:-.2cqh}
+.ru-front img{max-width:92%;max-height:100%;min-height:0;object-fit:contain;align-self:center;filter:drop-shadow(0 8px 6px rgba(0,0,0,.25))}
+.ru-card.open .ru-front img{animation:ru-bob 2.4s ease-in-out .9s infinite}
+@keyframes ru-bob{50%{transform:translateY(-4%) rotate(-2deg)}}
+.ru-front p{margin:0;text-align:center;font-family:var(--display);font-weight:700;font-size:min(3.7cqh,1.95cqw);line-height:1.75;color:var(--ink);text-wrap:balance}
+.ru-card.open::after{content:"";position:absolute;inset:-6%;pointer-events:none;background:radial-gradient(circle,#ffd76a 0 3px,transparent 4px) 0 0/34px 34px;-webkit-mask:radial-gradient(circle,#000 0,transparent 70%);mask:radial-gradient(circle,#000 0,transparent 70%);animation:ru-burst .9s ease-out forwards}
+@keyframes ru-burst{0%{opacity:0;transform:scale(.6)}30%{opacity:1}100%{opacity:0;transform:scale(1.25)}}
+.ru-foot{display:flex;justify-content:center;align-items:center;gap:16px;min-height:9cqh;flex-wrap:wrap}
+.ru-motto{display:none;background:var(--sun);color:var(--ink);border:5px solid var(--paper);border-radius:999px;padding:.1em 1em .25em;font-family:var(--display);font-weight:700;font-size:min(5cqh,3cqw);line-height:1.6;box-shadow:0 7px 0 rgba(0,0,0,.3)}
+#fp-rules.all .ru-motto{display:block;animation:pop .6s cubic-bezier(.3,1.5,.5,1)}
+#fp-rules .pill{font-family:var(--display);font-size:min(3.4cqh,2cqw);padding:.4em 1.2em}
+#fp-rules.all #ru-next{display:none}
+#ru-go{display:none}#fp-rules.all #ru-go{display:inline-block}
+#ru-back{position:absolute;left:0;top:0;z-index:5}
+@media (prefers-reduced-motion:reduce){.ru-in{transition:none}.ru-card.open .ru-front img,.ru-back .ru-q,.ru-card.open::after{animation:none}}
 /* ---------- لعبة أطفئ الحاء ---------- */
 .fire-main{width:100%;height:100%;display:flex;flex-direction:column;gap:1cqh}
 .fire-head{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--paper)}
@@ -703,7 +735,13 @@ body.setup .slot-tools,.slot.needs:not(.filled)>.slot-tools{display:flex}
     <use href="#leaves" x="-60" y="-40" width="340" height="340" transform="translate(0 900) scale(1 -1)"/><use href="#leaves" x="-60" y="-40" width="340" height="340" transform="translate(1600 900) scale(-1 -1)"/>
   </svg>
   <div class="stagebox">
-    <div class="panel on" id="fp-chest">
+    <div class="panel on" id="fp-rules">
+      <h2 class="ru-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.2 6.8.8-5 4.6 1.3 6.7L12 17l-6 3.3 1.3-6.7-5-4.6 6.8-.8z" fill="#ffd76a" stroke="#5d3a1e" stroke-width="1.2" stroke-linejoin="round"/></svg>قَوَانِينُ التَّعَلُّمِ التَّعَاوُنِيِّ<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.2 6.8.8-5 4.6 1.3 6.7L12 17l-6 3.3 1.3-6.7-5-4.6 6.8-.8z" fill="#ffd76a" stroke="#5d3a1e" stroke-width="1.2" stroke-linejoin="round"/></svg></h2>
+      <div class="ru-row"><button type="button" class="ru-card" data-i="0" aria-label="القانون ١: اضغط لكشفه"><span class="ru-in"><span class="ru-face ru-back"><span class="ru-seal">١</span><span class="ru-q">اكشف القانون</span></span><span class="ru-face ru-front"><span class="ru-seal">١</span><img src="img/rule1.png" alt=""><p>أَلْتَزِمُ الْهُدُوءَ.</p></span></span></button><button type="button" class="ru-card" data-i="1" aria-label="القانون ٢: اضغط لكشفه"><span class="ru-in"><span class="ru-face ru-back"><span class="ru-seal">٢</span><span class="ru-q">اكشف القانون</span></span><span class="ru-face ru-front"><span class="ru-seal">٢</span><img src="img/rule2.png" alt=""><p>أَلْتَزِمُ بِالْمَهَمَّةِ وَنَتَقَاسَمُ الْأَدْوَارَ.</p></span></span></button><button type="button" class="ru-card" data-i="2" aria-label="القانون ٣: اضغط لكشفه"><span class="ru-in"><span class="ru-face ru-back"><span class="ru-seal">٣</span><span class="ru-q">اكشف القانون</span></span><span class="ru-face ru-front"><span class="ru-seal">٣</span><img src="img/rule3.png" alt=""><p>نَعْمَلُ مَعًا لِنُحَقِّقَ هَدَفَنَا الْمُشْتَرَكَ.</p></span></span></button><button type="button" class="ru-card" data-i="3" aria-label="القانون ٤: اضغط لكشفه"><span class="ru-in"><span class="ru-face ru-back"><span class="ru-seal">٤</span><span class="ru-q">اكشف القانون</span></span><span class="ru-face ru-front"><span class="ru-seal">٤</span><img src="img/rule4.png" alt=""><p>أَلْتَزِمُ بِالْوَقْتِ الْمُحَدَّدِ.</p></span></span></button></div>
+      <div class="ru-foot"><button type="button" class="pill sun" id="ru-next">اكشف القانون التالي</button><div class="ru-motto">معًا نتعاون، وبالتعاون ننجح!</div><button type="button" class="pill sun" id="ru-go">انطلقوا إلى الصندوق</button></div>
+    </div>
+    <div class="panel" id="fp-chest">
+    <button type="button" class="pill ghost" id="ru-back">القوانين</button>
     <div class="ctimer" id="ctimer" role="timer" aria-label="مؤقت تنازلي دقيقتان">
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <defs>
@@ -774,7 +812,7 @@ body.setup .slot-tools,.slot.needs:not(.filled)>.slot-tools{display:flex}
     if(name!=='mirror'&&typeof camStop==='function')camStop();
     if(name!=='finale'&&window.ctMusicStop)window.ctMusicStop();
     document.body.dataset.view=name;
-    if(name==='mirror')setTimeout(mirEnter,0);
+    if(name==='mirror')setTimeout(mirEnter,0);if(name==='finale'&&typeof ruEnter==='function')ruEnter();
     if(name==='map'){setTimeout(paintMap,60)}
     else{
       $('#stage-chip').textContent=META[name].title;
@@ -1267,6 +1305,20 @@ body.setup .slot-tools,.slot.needs:not(.filled)>.slot-tools{display:flex}
     window.addEventListener('resize',function(){if(L.length)size()});
   })();
 
+
+  /* ---------- قوانين التعلّم التعاوني ---------- */
+  var RU={seen:false},ruAC=null;
+  function ruTone(i,end){try{ruAC=ruAC||new (window.AudioContext||window.webkitAudioContext)();if(ruAC.state==='suspended')ruAC.resume();
+    var notes=end?[523,659,784,1047]:[[523,659],[587,740],[659,831],[784,988]][i];
+    notes.forEach(function(f,j){var t=ruAC.currentTime+j*.11,o=ruAC.createOscillator(),g=ruAC.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.7);o.connect(g);g.connect(ruAC.destination);o.start(t);o.stop(t+.75)})}catch(e){}}
+  function ruPanel(which){$('#fp-rules').classList.toggle('on',which==='rules');$('#fp-chest').classList.toggle('on',which==='chest')}
+  function ruOpen(c){if(c.classList.contains('open'))return;c.classList.add('open');var i=+c.dataset.i;c.setAttribute('aria-label','القانون '+'١٢٣٤'[i]+': '+c.querySelector('p').textContent);ruTone(i);
+    if($$('.ru-card.open').length===4){setTimeout(function(){$('#fp-rules').classList.add('all');ruTone(0,true);praise()},750)}}
+  $$('.ru-card').forEach(function(c){c.addEventListener('click',function(){ruOpen(c)})});
+  $('#ru-next').addEventListener('click',function(){var c=$$('.ru-card').filter(function(x){return !x.classList.contains('open')})[0];if(c)ruOpen(c)});
+  $('#ru-go').addEventListener('click',function(){RU.seen=true;ruPanel('chest')});
+  $('#ru-back').addEventListener('click',function(){ruPanel('rules')});
+  function ruEnter(){ruPanel(RU.seen?'chest':'rules')}
   /* ---------- التكبير ---------- */
   function closeSpot(){$('#spot').classList.remove('on')}
   $$('.card,.good,.shop').forEach(function(b){b.addEventListener('click',function(){

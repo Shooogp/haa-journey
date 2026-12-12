@@ -312,9 +312,9 @@ body.setup .slot-tools,.slot.needs:not(.filled)>.slot-tools{display:flex}
 
 
 /* ---------- موسيقى الراب (المحطة ١) ---------- */
-#rap{position:absolute;left:24px;bottom:24px;z-index:6;display:flex;align-items:center;gap:12px;border:5px solid var(--ink);border-radius:999px;background:var(--sun);color:var(--ink);padding:8px 22px 8px 10px;font-family:var(--display);font-weight:700;font-size:clamp(16px,1.9vw,26px);box-shadow:0 7px 0 rgba(0,0,0,.3);cursor:pointer}
+#rap{position:absolute;left:24px;bottom:24px;z-index:6;display:flex;align-items:center;gap:12px;border:5px solid var(--ink);border-radius:999px;background:var(--sun);color:var(--ink);padding:6px;box-shadow:0 7px 0 rgba(0,0,0,.3);cursor:pointer}
 #rap:hover{background:#ffbd55}
-#rap .ic{width:clamp(40px,3.6vw,56px);aspect-ratio:1;border-radius:50%;background:var(--ink);display:grid;place-items:center;flex:none}
+#rap .ic{width:clamp(52px,4.6vw,72px);aspect-ratio:1;border-radius:50%;background:var(--ink);display:grid;place-items:center;flex:none}
 #rap .ic svg{width:46%;height:46%;fill:var(--sun)}
 #rap .ic .stop{display:none}#rap[aria-pressed="true"] .ic .play{display:none}#rap[aria-pressed="true"] .ic .stop{display:block}
 #rap .eq{display:flex;align-items:flex-end;gap:3px;height:1.1em}
@@ -496,7 +496,7 @@ body.setup .slot-tools,.slot.needs:not(.filled)>.slot-tools{display:flex}
 
 <!-- ============ ١ خلفية الاستكشاف ============ -->
 <section class="view" id="v-explore" aria-label="المعلّم الصغير">
-  <button type="button" id="rap" aria-pressed="false" aria-label="تشغيل موسيقى الراب"><span class="ic"><svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><svg class="stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></span><span class="t">موسيقى راب</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+  <button type="button" id="rap" aria-pressed="false" aria-label="تشغيل موسيقى الراب"><span class="ic"><svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><svg class="stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></span></button>
   <div class="fill slot" data-slot="bg-explore" data-kind="image">
     <div class="slot-default">
     <img class="bg" src="img/bg-explore.jpg" alt="خلفية استكشاف: غابة ونهر وخيمة المستكشف">

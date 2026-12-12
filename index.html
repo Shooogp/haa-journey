@@ -310,6 +310,21 @@ body.setup .slot-tools,.slot.needs:not(.filled)>.slot-tools{display:flex}
 @media (max-width:900px){#fp-chest{--ctw:120px}#fp-chest .chest-stage{width:min(100cqw,calc(100cqh * 1.5))}.ctimer{top:auto;bottom:40px;transform:none}}
 
 
+
+/* ---------- موسيقى الراب (المحطة ١) ---------- */
+#rap{position:absolute;left:24px;bottom:24px;z-index:6;display:flex;align-items:center;gap:12px;border:5px solid var(--ink);border-radius:999px;background:var(--sun);color:var(--ink);padding:8px 22px 8px 10px;font-family:var(--display);font-weight:700;font-size:clamp(16px,1.9vw,26px);box-shadow:0 7px 0 rgba(0,0,0,.3);cursor:pointer}
+#rap:hover{background:#ffbd55}
+#rap .ic{width:clamp(40px,3.6vw,56px);aspect-ratio:1;border-radius:50%;background:var(--ink);display:grid;place-items:center;flex:none}
+#rap .ic svg{width:46%;height:46%;fill:var(--sun)}
+#rap .ic .stop{display:none}#rap[aria-pressed="true"] .ic .play{display:none}#rap[aria-pressed="true"] .ic .stop{display:block}
+#rap .eq{display:flex;align-items:flex-end;gap:3px;height:1.1em}
+#rap .eq i{width:5px;height:30%;background:var(--ink);border-radius:2px}
+#rap[aria-pressed="true"] .eq i{animation:rapeq .46s ease-in-out infinite alternate}
+#rap .eq i:nth-child(2){animation-delay:-.15s}#rap .eq i:nth-child(3){animation-delay:-.3s}#rap .eq i:nth-child(4){animation-delay:-.08s}
+#rap[aria-pressed="true"]{animation:rapbob .667s ease-in-out infinite}
+@keyframes rapeq{from{height:20%}to{height:100%}}
+@keyframes rapbob{50%{transform:translateY(-3px) scale(1.02)}}
+@media (prefers-reduced-motion:reduce){#rap[aria-pressed="true"],#rap[aria-pressed="true"] .eq i{animation:none}}
 /* ---------- قوانين التعلّم التعاوني ---------- */
 #fp-rules{overflow:clip;grid-template-rows:auto 1fr auto;gap:2.2cqh;place-items:stretch;padding:0 1cqw}
 .ru-title{justify-self:center;display:flex;align-items:center;gap:14px;background:#7a4a2a;border:5px solid #5d3a1e;border-radius:18px;padding:.15em 1.1em .3em;color:var(--paper);font-family:var(--display);font-weight:700;font-size:min(5.6cqh,3.4cqw);line-height:1.6;box-shadow:0 7px 0 rgba(0,0,0,.35);position:relative}
@@ -481,6 +496,7 @@ body.setup .slot-tools,.slot.needs:not(.filled)>.slot-tools{display:flex}
 
 <!-- ============ ١ خلفية الاستكشاف ============ -->
 <section class="view" id="v-explore" aria-label="المعلّم الصغير">
+  <button type="button" id="rap" aria-pressed="false" aria-label="تشغيل موسيقى الراب"><span class="ic"><svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><svg class="stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></span><span class="t">موسيقى راب</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
   <div class="fill slot" data-slot="bg-explore" data-kind="image">
     <div class="slot-default">
     <img class="bg" src="img/bg-explore.jpg" alt="خلفية استكشاف: غابة ونهر وخيمة المستكشف">
@@ -809,7 +825,7 @@ body.setup .slot-tools,.slot.needs:not(.filled)>.slot-tools{display:flex}
     if(name!=='map'&&!META[name])name='map';
     stopVideos();closeSpot();
     $$('.view').forEach(function(v){v.classList.toggle('on',v.id==='v-'+name)});
-    if(name!=='mirror'&&typeof camStop==='function')camStop();
+    if(name!=='mirror'&&typeof camStop==='function')camStop();if(name!=='explore'&&typeof rapStop==='function')rapStop();
     if(name!=='finale'&&window.ctMusicStop)window.ctMusicStop();
     document.body.dataset.view=name;
     if(name==='mirror')setTimeout(mirEnter,0);if(name==='finale'&&typeof ruEnter==='function')ruEnter();
@@ -1306,6 +1322,38 @@ body.setup .slot-tools,.slot.needs:not(.filled)>.slot-tools{display:flex}
   })();
 
 
+
+  /* ---------- موسيقى الراب: إيقاع بوم-باب يُولَّد بالمتصفح ---------- */
+  var RAP={ac:null,on:false,timer:0,step:0,next:0,bpm:90,out:null,nb:null};
+  function rapCtx(){if(!RAP.ac){RAP.ac=new (window.AudioContext||window.webkitAudioContext)();var n=RAP.ac.sampleRate;RAP.nb=RAP.ac.createBuffer(1,n,n);var d=RAP.nb.getChannelData(0);for(var i=0;i<n;i++)d[i]=Math.random()*2-1}
+    if(RAP.ac.state==='suspended')RAP.ac.resume();return RAP.ac}
+  function rapEnv(g,t,a,v,dec){g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+dec)}
+  function rapKick(t){var c=RAP.ac,o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.18);rapEnv(g,t,.004,1,.45);o.connect(g);g.connect(RAP.out);o.start(t);o.stop(t+.5)}
+  function rapNoise(t,type,f,q,v,dec){var c=RAP.ac,s=c.createBufferSource(),b=c.createBiquadFilter(),g=c.createGain();s.buffer=RAP.nb;b.type=type;b.frequency.value=f;b.Q.value=q;rapEnv(g,t,.002,v,dec);s.connect(b);b.connect(g);g.connect(RAP.out);s.start(t,Math.random()*.5,dec+.05)}
+  function rapSnare(t){rapNoise(t,'bandpass',1900,.8,.75,.22);var c=RAP.ac,o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.setValueAtTime(220,t);o.frequency.exponentialRampToValueAtTime(140,t+.08);rapEnv(g,t,.002,.45,.12);o.connect(g);g.connect(RAP.out);o.start(t);o.stop(t+.15)}
+  function rapBass(t,f,len){var c=RAP.ac,o=c.createOscillator(),g=c.createGain(),lp=c.createBiquadFilter();o.type='sine';o.frequency.setValueAtTime(f*1.5,t);o.frequency.exponentialRampToValueAtTime(f,t+.05);lp.type='lowpass';lp.frequency.value=300;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(.7,t+.01);g.gain.setTargetAtTime(.0001,t+len*.7,len*.25);o.connect(lp);lp.connect(g);g.connect(RAP.out);o.start(t);o.stop(t+len+.3)}
+  function rapKeys(t,notes,len){var c=RAP.ac,lp=c.createBiquadFilter(),g=c.createGain();lp.type='lowpass';lp.frequency.value=1500;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(.09,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+len);lp.connect(g);g.connect(RAP.out);
+    notes.forEach(function(f){['triangle','sine'].forEach(function(w,k){var o=c.createOscillator();o.type=w;o.frequency.value=f*(k?2:1);o.detune.value=(Math.random()-.5)*8;o.connect(lp);o.start(t);o.stop(t+len+.05)})})}
+  // تقدّم هارموني من ٤ مازورات: Am7 · Fmaj7 · G · Em7
+  var RAPC=[[220,261.6,329.6,392],[174.6,220,261.6,329.6],[196,246.9,293.7,392],[164.8,196,246.9,293.7]],RAPB=[55,43.65,49,41.2];
+  var RAPK=[[0,7,10],[0,6,10,11],[0,7,10],[0,3,6,10]];
+  function rapStep(i,t){var bar=Math.floor(i/16)%4,st=i%16,s16=60/RAP.bpm/4;
+    if(RAPK[bar].indexOf(st)>=0)rapKick(t);
+    if(st===4||st===12)rapSnare(t);
+    if(st%2===0)rapNoise(t,'highpass',8000,.7,st%4===0?.22:.12,.05);
+    else if(st===7||st===15&&bar===3)rapNoise(t,'highpass',7500,.7,.08,.04);
+    if(st===14&&bar%2===1)rapNoise(t,'highpass',6500,.6,.16,.3);
+    if(st===0)rapBass(t,RAPB[bar],s16*6);if(st===10)rapBass(t,RAPB[bar]*(bar===1?1:1.5),s16*5);
+    if(st===0)rapKeys(t,RAPC[bar],s16*7);if(st===10)rapKeys(t,RAPC[bar],s16*4);
+    if(Math.random()<.05)rapNoise(t,'highpass',3000,.5,.04,.01); // طقطقة أسطوانة
+  }
+  function rapSched(){var s16=60/RAP.bpm/4;while(RAP.next<RAP.ac.currentTime+.12){var sw=(RAP.step%2)?s16*.12:0;rapStep(RAP.step,RAP.next+sw);RAP.next+=s16;RAP.step++}}
+  function rapStart(){var c=rapCtx();if(RAP.on)return;RAP.on=true;RAP.out=c.createGain();RAP.out.gain.value=.55;var comp=c.createDynamicsCompressor();RAP.out.connect(comp);comp.connect(c.destination);RAP.out._c=comp;
+    RAP.step=0;RAP.next=c.currentTime+.06;rapSched();RAP.timer=setInterval(rapSched,25);rapUI()}
+  function rapStop(){if(!RAP.on)return;RAP.on=false;clearInterval(RAP.timer);var o=RAP.out,c=RAP.ac;o.gain.setTargetAtTime(.0001,c.currentTime,.06);setTimeout(function(){try{o.disconnect();o._c.disconnect()}catch(e){}},500);rapUI()}
+  function rapUI(){var b=$('#rap');b.setAttribute('aria-pressed',RAP.on?'true':'false');b.setAttribute('aria-label',RAP.on?'إيقاف موسيقى الراب':'تشغيل موسيقى الراب')}
+  $('#rap').addEventListener('click',function(){RAP.on?rapStop():rapStart()});
   /* ---------- قوانين التعلّم التعاوني ---------- */
   var RU={seen:false},ruAC=null;
   function ruTone(i,end){try{ruAC=ruAC||new (window.AudioContext||window.webkitAudioContext)();if(ruAC.state==='suspended')ruAC.resume();
